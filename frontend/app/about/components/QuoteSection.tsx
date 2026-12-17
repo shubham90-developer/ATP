@@ -1,5 +1,11 @@
+"use client";
+
 /* eslint-disable @next/next/no-img-element */
 import React from "react";
+import {
+  useAboutContent,
+  withAboutContent,
+} from "@/app/about/lib/useAboutContent";
 import { Fraunces, Inter } from "next/font/google";
 
 const fraunces = Fraunces({ subsets: ["latin"], style: ["normal", "italic"] });
@@ -8,6 +14,8 @@ const inter = Inter({ subsets: ["latin"] });
 const curvePositions = ["left-[14%]", "left-[58%]"];
 
 const QuoteSection = () => {
+  const { content, t, img } = useAboutContent();
+  const section = content.quote;
   return (
     <section className="mx-auto w-full max-w-screen-2xl px-4 sm:px-6 lg:px-10">
       <div className="bg-white py-11">
@@ -33,7 +41,7 @@ const QuoteSection = () => {
 
           {/* Logo watermark */}
           <img
-            src="/img/logo.webp"
+            src={img(content.watermark) || undefined}
             alt=""
             className="pointer-events-none absolute right-5 top-0 -z-10 hidden h-48.5 w-40 object-contain opacity-[0.12] brightness-0 invert lg:block"
           />
@@ -49,14 +57,13 @@ const QuoteSection = () => {
             <blockquote
               className={`${fraunces.className} mt-3 text-[34px] font-light italic leading-[1.1] tracking-[-0.04em] text-white sm:text-[46px] lg:text-[58px]`}
             >
-              Markets move fast. Structure is what protects capital when they
-              do.
+              {t(section.text)}
             </blockquote>
 
             <figcaption
               className={`${inter.className} mt-8 text-[10px] font-bold uppercase tracking-[0.12em] text-[#a5b8f0]`}
             >
-              — SHAKEEL NASIRUDDIN KHAN, Founder
+              {t(section.author)}
             </figcaption>
           </figure>
         </div>
@@ -65,4 +72,4 @@ const QuoteSection = () => {
   );
 };
 
-export default QuoteSection;
+export default withAboutContent(QuoteSection);

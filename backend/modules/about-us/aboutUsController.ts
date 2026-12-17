@@ -1,305 +1,291 @@
-import { Request, Response } from "express";
-import { AboutUs } from "./aboutUs.model";
-import { updateAboutUsSchema, UpdateAboutUsInput } from "./aboutUs.validation";
+import type { Request, Response } from "express";
+import { AboutUs, ABOUT_US_ID, DEFAULT_ABOUT_US } from "./aboutUs.model";
+import type { ImageTarget, ILocalizedMedia, IMedia } from "./aboutUs.interface";
 import {
-  IAboutUs,
-  IMedia,
-  SECTION_KEYS,
-  SINGLE_IMAGE_SLOTS,
-  ITEM_IMAGE_SLOTS,
-  MAX_ITEMS,
-} from "./aboutUs.interface";
-import { uploadMany, deleteFromCloudinary } from "../../middlewares/upload";
+  updateAboutUsSchema,
+  imageUploadSchema,
+  type UpdateAboutUsInput,
+} from "./aboutUs.validation";
+import { uploadBuffer, deleteFromCloudinary } from "../../middlewares/upload";
 
-type Lang = "en" | "ar";
-const LANGS: Lang[] = ["en", "ar"];
-type Plain = Record<string, any>;
+type AboutDocument = InstanceType<typeof AboutUs>;
+type ImageRow = { id: string; image?: ILocalizedMedia };
+const imageLists = new Set<string>([
+  "methodology.steps",
+  "awards.items",
+  "leadership.members",
+  "team.members",
+  "homeAbout.images",
+]);
+const emptyImages = (): ILocalizedMedia => ({ en: [], ar: [] });
 
-// Multipart sends nested objects as JSON strings. Parse them back.
-const normalizeBody = (body: Record<string, any>) => {
-  const out: Record<string, any> = {};
-  for (const [key, value] of Object.entries(body)) {
-    if (typeof value === "string" && /^[\[{]/.test(value.trim())) {
-      try {
-        out[key] = JSON.parse(value);
-        continue;
-      } catch {
-        // not JSON, keep the raw value and let validation report it
+const duplicate = (err: unknown) =>
+  typeof err === "object" &&
+  err !== null &&
+  "code" in err &&
+  err.code === 11000;
+
+// Insert defaults only once. Preserve updates, including data from the earlier ATP hero module.
+async function getOrCreate(): Promise<AboutDocument> {
+  let about = await AboutUs.findById(ABOUT_US_ID);
+  if (!about) {
+    try {
+      return await AboutUs.create({ _id: ABOUT_US_ID, ...DEFAULT_ABOUT_US });
+    } catch (err) {
+      if (!duplicate(err)) throw err;
+      about = await AboutUs.findById(ABOUT_US_ID);
+      if (!about) throw err;
+    }
+  }
+
+  // If the earlier hero-only version exists, fill only missing fields.
+  let changed = false;
+  for (const [key, defaults] of Object.entries(DEFAULT_ABOUT_US)) {
+    if (about.get(key) == null) {
+      about.set(key, defaults);
+      changed = true;
+    } else if (key !== "watermark") {
+      for (const [field, value] of Object.entries(defaults)) {
+        if (about.get(`${key}.${field}`) == null) {
+          about.set(`${key}.${field}`, value);
+          changed = true;
+        }
       }
     }
-    out[key] = value;
   }
-  return out;
-};
+  if (changed) {
+    try {
+      await about.save();
+    } catch (err) {
+      if (!(err instanceof Error && err.name === "VersionError")) throw err;
+      const updated = await AboutUs.findById(ABOUT_US_ID);
+      if (!updated) throw err;
+      return updated;
+    }
+  }
+  return about;
+}
 
-const zodMessage = (error: any) =>
-  error.issues.map((i: any) => `${i.path.join(".")}: ${i.message}`).join(", ");
+function collectImageIds(value: unknown): string[] {
+  if (!value || typeof value !== "object") return [];
+  if (Array.isArray(value)) return value.flatMap(collectImageIds);
+  const item = value as Record<string, unknown>;
+  if (typeof item.url === "string" && typeof item.publicId === "string") {
+    return item.publicId ? [item.publicId] : [];
+  }
+  return Object.values(item).flatMap(collectImageIds);
+}
 
-const toMedia = (items: { url: string; publicId?: string }[]): IMedia[] =>
-  items.map((x) => ({ url: x.url, publicId: x.publicId ?? "" }));
+async function removeImages(ids: string[]) {
+  await Promise.allSettled(
+    [...new Set(ids)].map((id) => deleteFromCloudinary(id, "image")),
+  );
+}
 
-// Default images have an empty publicId, so they are skipped here
-const mediaIds = (list: { publicId?: string }[] | undefined): string[] =>
-  (list ?? []).map((x) => x.publicId ?? "").filter((id) => id !== "");
+async function removeOrphans(previousIds: string[], about: AboutDocument) {
+  const retainedIds = new Set(collectImageIds(about.toObject()));
+  await removeImages(previousIds.filter((id) => !retainedIds.has(id)));
+}
 
-const imageIds = (image: { en?: any[]; ar?: any[] } | undefined): string[] => [
-  ...mediaIds(image?.en),
-  ...mediaIds(image?.ar),
-];
-
-// ---- Default content, inserted only when the collection is empty ----
-export const DEFAULT_ABOUT_US = {
-  hero: {
-    title: { en: "Trusted Auditors", ar: "مدققو حسابات موثوقون" },
-    subtitle: { en: "and Business Advisors in the UAE", ar: "ومستشارو أعمال معتمدون في دولة الإمارات" },
-    intro1: {
-      en: "Ahmed Al Mazroei Auditing & Accounting is an Emirati-owned firm in Abu Dhabi. We handle audit, accounting and tax for businesses across the UAE.",
-      ar: "مكتب أحمد المزروعي لتدقيق الحسابات والمحاسبة هي شركة وطنية إماراتية مقرها أبوظبي، نقدم خدمات التدقيق والمحاسبة والضرائب للشركات في كافة إمارات الدولة.",
-    },
-    intro2: {
-      en: "We are an FTA-approved tax agency, which means we deal with the Federal Tax Authority on your behalf rather than leaving you paperwork to file yourself.",
-      ar: "نحن وكالة ضريبية معتمدة من الهيئة الاتحادية للضرائب، مما يتيح لنا تمثيلك رسمياً ومتابعة كافة الإجراءات والملفات نيابة عنك.",
-    },
-    cta1Label: { en: "Book Free 20-Min Call", ar: "احجز استشارة مجانية (20 دقيقة)" },
-    cta1Href: "/contact",
-    cta2Label: { en: "Meet the Team", ar: "تعرف على الفريق" },
-    cta2Href: "/about",
-    speakLabel: { en: "Speak Directly with an Expert", ar: "تحدث مباشرة مع خبير معتمد" },
-    heroImage: { en: [{ url: "/img/about/2.jpg", publicId: "" }], ar: [{ url: "/img/about/2.jpg", publicId: "" }] },
-    bgImage: { en: [{ url: "/img/banner/3.jpg", publicId: "" }], ar: [{ url: "/img/banner/3.jpg", publicId: "" }] },
-    stats: [
-      { value: "25+", label: { en: "Years of Experience", ar: "عاماً من الخبرة المهنية" }, icon: "building" },
-      { value: "1,000+", label: { en: "Clients Served", ar: "عميل تمت خدمتهم بنجاح" }, icon: "chart" },
-      { value: "4.8/5", label: { en: "from 75+ Trustpilot Reviews", ar: "تقييم أكثر من 75 عميل على Trustpilot" }, icon: "star" },
-      { value: "4.8/5", label: { en: "Across 200+ Google Reviews", ar: "عبر أكثر من 200 تقييم على Google" }, icon: "google" },
-    ],
-  },
-  whoWeAre: {
-    badge: { en: "Who We Are", ar: "من نحن" },
-    title: { en: "Building trust through expertise and integrity.", ar: "نبني الثقة الراسخة من خلال الخبرة العميقة والنزاهة." },
-    text: {
-      en: "Ahmed Al Mazroei Auditing & Accounting is a UAE National-owned audit firm based in Abu Dhabi. Since 2000 we have helped companies, family businesses, government-related entities and investors with audit, accounting, tax and advisory services.",
-      ar: "مكتب أحمد المزروعي لتدقيق الحسابات والمحاسبة هي شركة تدقيق مملوكة لمواطنين إماراتيين مقرها أبوظبي. منذ عام 2000، ساعدنا الشركات والشركات العائلية والجهات شبه الحكومية والمستثمرين في خدمات التدقيق والمحاسبة والضرائب والاستشارات.",
-    },
-    quote: {
-      en: "You can start with a trade licence and still be with us at your first corporate tax return. Most of our clients are.",
-      ar: "يمكنك البدء معنا منذ استخراج الرخصة التجارية والاستمرار حتى تقديم إقرار ضريبة الشركات. معظم عملائنا بدؤوا معنا هكذا وما زالوا شركاء نجاحنا.",
-    },
-    buttonLabel: { en: "Explore Our Services", ar: "استكشف خدماتنا الشاملة" },
-    buttonHref: "/services",
-    scriptText: { en: "Your Growth Partner", ar: "شريك نموك الدائم" },
-    bgImage: { en: [{ url: "/img/banner/bg8.avif", publicId: "" }], ar: [{ url: "/img/banner/bg8.avif", publicId: "" }] },
-    headerImage: { en: [{ url: "/img/banner/bg3.avif", publicId: "" }], ar: [{ url: "/img/banner/bg3.avif", publicId: "" }] },
-    snapshotItems: [
-      { label: { en: "Established", ar: "سنة التأسيس" }, value: { en: "Since 2000", ar: "منذ عام 2000" }, text: { en: "UAE National-owned audit firm", ar: "شركة تدقيق وطنية إماراتية" }, icon: "award" },
-      { label: { en: "Licensed By", ar: "الترخيص والاعتماد" }, value: { en: "DED Abu Dhabi", ar: "اقتصادية أبوظبي" }, text: { en: "Department of Economic Development", ar: "دائرة التنمية الاقتصادية في أبوظبي" }, icon: "badge" },
-      { label: { en: "Licence No.", ar: "رقم الترخيص" }, value: { en: "30008692", ar: "30008692" }, text: { en: "Registered Tax Agency", ar: "وكالة ضريبية مسجلة ومعتمدة" }, icon: "shield" },
-      { label: { en: "Coverage", ar: "التغطية الجغرافية" }, value: { en: "All 7 Emirates", ar: "كافة إمارات الدولة الـ 7" }, text: { en: "Serving clients across the UAE", ar: "نخدم العملاء في جميع أنحاء الدولة" }, icon: "globe" },
-      { label: { en: "Services", ar: "الخدمات المقدمة" }, value: { en: "Audit & Tax", ar: "تدقيق وضرائب ومحاسبة" }, text: { en: "Accounting, tax, audit & advisory", ar: "حلول مالية وضريبية واستشارية متكاملة" }, icon: "layers" },
-      { label: { en: "Office", ar: "المقر الرئيسي" }, value: { en: "Abu Dhabi & Dubai", ar: "أبوظبي ودبي" }, text: { en: "Seashell Bldg Abu Dhabi / Business Bay Dubai", ar: "مبنى سي شيل أبوظبي / الخليج التجاري دبي" }, icon: "map" },
-    ],
-  },
-  ourStory: {
-    badge: { en: "OUR STORY", ar: "قصتنا ومسيرتنا" },
-    narrative: {
-      en: "The firm was founded in 2000 by Mr. Ahmed Al Mazroei with one goal: to give UAE businesses honest, high-quality audit services from a local firm they can trust. What started as an audit practice has grown into a full-service firm covering audit, tax, advisory and consulting. After more than 25 years, our values remain the same: integrity, quality and personal service.",
-      ar: "تأسس المكتب في عام 2000 على يد السيد أحمد المزروعي بهدف واضح: تزويد مجتمع الأعمال في الإمارات بخدمات تدقيق ومحاسبة عالية الجودة تتسم بالأمانة والاحترافية من شركة محلية تحظى بثقتهم الكاملة. واليوم، وبعد أكثر من 25 عاماً من الريادة، لا تزال قيمنا الأساسية ثابتة: النزاهة التامة، والجودة الفائقة، والاهتمام الشخصي المباشر بكل عميل.",
-    },
-    bgImage: { en: [{ url: "/img/banner/bg9.avif", publicId: "" }], ar: [{ url: "/img/banner/bg9.avif", publicId: "" }] },
-    steps: [
-      {
-        number: "01",
-        title: { en: "It Started With the Numbers", ar: "البداية كانت مع الأرقام" },
-        text: { en: "Ahmed Al Mazroei began as an accounting and tax firm, helping businesses manage bookkeeping, financial reporting, tax filings and regulatory compliance.", ar: "بدأ المكتب بتقديم خدمات المحاسبة ومسك الدفاتر والتقارير المالية والامتثال الضريبي للشركات والمؤسسات المحلية." },
-        image: { en: [{ url: "/img/banner/1.jpg", publicId: "" }], ar: [{ url: "/img/banner/1.jpg", publicId: "" }] },
-      },
-      {
-        number: "02",
-        title: { en: "Then the Questions Got Bigger", ar: "ثم توسعت طموحات عملائنا" },
-        text: { en: "As our clients' businesses grew, their questions expanded beyond the numbers to company formation, business structuring, new regulations and entering new markets.", ar: "مع نمو أعمال عملائنا، امتدت استفساراتهم لتشمل هيكلة الشركات، التأسيس في المناطق الحرة، واستيفاء اللوائح المنظمة الجديدة." },
-        image: { en: [{ url: "/img/banner/2.jpg", publicId: "" }], ar: [{ url: "/img/banner/2.jpg", publicId: "" }] },
-      },
-      {
-        number: "03",
-        title: { en: "Clients Needed More Than Accounting", ar: "الحاجة إلى حلول متكاملة" },
-        text: { en: "Operating across different jurisdictions required support in accounting, tax, audit, corporate advisory and business setup through one integrated provider.", ar: "تطلب التوسع في أسواق متعددة الحصول على خدمات التدقيق والضرائب والاستشارات وتأسيس الشركات من شريك واحد متكامل وموثوق." },
-        image: { en: [{ url: "/img/banner/3.jpg", publicId: "" }], ar: [{ url: "/img/banner/3.jpg", publicId: "" }] },
-      },
-      {
-        number: "04",
-        title: { en: "So We Built One Integrated Team", ar: "بناء فريق عمل متكامل عالمي" },
-        text: { en: "To meet these growing needs, we expanded our team, our expertise and our presence across different countries, offering seamless cross-border financial advisory.", ar: "لمواكبة هذا التوسع، قمنا بتعزيز فريقنا بخبرات دولية رفيعة المستوى وحضور إقليمي وعالمي يقدم استشارات مالية عابرة للحدود." },
-        image: { en: [{ url: "/img/banner/4.jpg", publicId: "" }], ar: [{ url: "/img/banner/4.jpg", publicId: "" }] },
-      },
-    ],
-    quote: {
-      en: "Our growth has never been about adding services for the sake of looking bigger. We add expertise when it solves a real problem for our clients.",
-      ar: "لم يكن نمونا يوماً مجرد إضافة خدمات لزيادة الحجم، بل نضيف الخبرات التخصصية دائماً عندما تقدم حلاً حقيقياً وملموساً لتحديات عملائنا.",
-    },
-    authorName: { en: "Mr. Ahmed Al Mazroei, UAE-CA.", ar: "السيد أحمد المزروعي، محاسب قانوني إماراتي" },
-    authorRole: { en: "Director of Accounting and Taxation", ar: "مدير المحاسبة والضرائب" },
-    authorImage: { en: [{ url: "/img/banner/1.jpg", publicId: "" }], ar: [{ url: "/img/banner/1.jpg", publicId: "" }] },
-  },
-  ourValues: {
-    label: { en: "Our Values", ar: "قيمنا الجوهرية" },
-    title: { en: "The Principles That Guide Us", ar: "المبادئ الراسخة التي توجه مسيرتنا" },
-    values: [
-      { number: "01", title: { en: "Integrity", ar: "النزاهة والأمانة" }, text: { en: "We are honest, objective and straightforward, even when the answer is difficult.", ar: "نلتزم بالصدق والموضوعية والوضوح التام مع عملائنا في كل الظروف." }, icon: "target" },
-      { number: "02", title: { en: "Independence", ar: "الاستقلالية المهنية" }, text: { en: "Our professional opinion is completely objective and free from external influence.", ar: "رأينا المهني محايد ومستقل تماماً وخالٍ من أي تعارض في المصالح أو تأثير خارجي." }, icon: "handshake" },
-      { number: "03", title: { en: "Quality", ar: "الجودة والتميز" }, text: { en: "Every audit report and financial filing is reviewed rigorously before it reaches you.", ar: "تخضع كافة التقارير المالية لعمليات مراجعة وتدقيق بالغة الدقة قبل اعتمادها النهائي." }, icon: "rocket" },
-      { number: "04", title: { en: "Confidentiality", ar: "السرية المطلقة" }, text: { en: "Your financial information and proprietary records are always kept strictly safe and private.", ar: "بياناتك المالية وسجلاتك الخاصة محفوظة بأعلى معايير السرية والأمان المؤسسي." }, icon: "shield" },
-    ],
-  },
-  nextChapter: {
-    badge: { en: "THE NEXT CHAPTER", ar: "الفصل القادم والتوسع العالمي" },
-    title: { en: "And the Story Expanded Across Four Global Markets", ar: "وامتدت قصة النجاح عبر أربعة أسواق عالمية كبرى" },
-    description: {
-      en: "What started in Business Bay grew into offices and an active presence across Dubai, Mississauga, the USA and Panama, helping businesses go further, wherever they are.",
-      ar: "ما بدأ في الخليج التجاري بأبوظبي ودبي تحول إلى حضور دولي نشط ومكاتب شريكة عبر دبي وميسيسوجا بالولايات المتحدة وبنما، لدعم عملائنا في أي مكان في العالم.",
-    },
-    scriptTagline: { en: "From Business Bay to the World", ar: "من الإمارات إلى العالم" },
-    bgImage: { en: [{ url: "/img/banner/bg10.avif", publicId: "" }], ar: [{ url: "/img/banner/bg10.avif", publicId: "" }] },
-    countries: [
-      { name: { en: "UAE", ar: "الإمارات" }, image: { en: [{ url: "/img/about/1.avif", publicId: "" }], ar: [{ url: "/img/about/1.avif", publicId: "" }] } },
-      { name: { en: "Canada", ar: "كندا" }, image: { en: [{ url: "/img/about/2.avif", publicId: "" }], ar: [{ url: "/img/about/2.avif", publicId: "" }] } },
-      { name: { en: "USA", ar: "الولايات المتحدة" }, image: { en: [{ url: "/img/about/3.avif", publicId: "" }], ar: [{ url: "/img/about/3.avif", publicId: "" }] } },
-      { name: { en: "Panama", ar: "بنما" }, image: { en: [{ url: "/img/about/4.avif", publicId: "" }], ar: [{ url: "/img/about/4.avif", publicId: "" }] } },
-    ],
-  },
-};
-
-export const ensureDefaultAboutUs = async (): Promise<void> => {
-  if (await AboutUs.exists({})) return;
-  await AboutUs.create(DEFAULT_ABOUT_US);
-};
-
-/**
- * Applies the validated text fields to the document.
- * Fields are set one by one, so sections that were not sent stay untouched.
- * For lists that have images (story steps, countries) each item keeps its
- * image when its _id is sent back. Returns the Cloudinary ids of images that
- * belonged to removed items, so the caller can delete them after saving.
- */
-export const applyTextUpdates = (about: IAboutUs, data: UpdateAboutUsInput): string[] => {
-  const orphaned: string[] = [];
-  const plain = about.toObject() as Plain;
-
-  for (const section of SECTION_KEYS) {
-    const input = data[section] as Plain | undefined;
-    if (!input) continue;
-
-    for (const [key, value] of Object.entries(input)) {
+function applyUpdates(about: AboutDocument, data: UpdateAboutUsInput) {
+  for (const [section, values] of Object.entries(data)) {
+    if (!values) continue;
+    for (const [field, value] of Object.entries(values)) {
       if (value === undefined) continue;
-
-      const slot = ITEM_IMAGE_SLOTS.find((s) => s.section === section && s.field === key);
-
-      if (!slot) {
-        about.set(`${section}.${key}`, value);
-        continue;
+      const path = `${section}.${field}`;
+      if (imageLists.has(path)) {
+        // Keep each image when its item is edited or reordered.
+        const current = (about.get(path) ?? []) as ImageRow[];
+        const incoming = value as ImageRow[];
+        const merged = incoming.map((row) => {
+          const old = current.find((item) => item.id === row.id);
+          return { ...row, image: old?.image ?? emptyImages() };
+        });
+        about.set(path, merged);
+      } else if (path === "seo.openGraph") {
+        for (const [key, val] of Object.entries(value)) {
+          if (val !== undefined) about.set(`${path}.${key}`, val);
+        }
+      } else {
+        about.set(path, value);
       }
-
-      const existing: Plain[] = plain[section]?.[key] ?? [];
-      const incoming = value as Plain[];
-
-      const merged = incoming.map((item) => {
-        const old = item._id ? existing.find((e) => String(e._id) === item._id) : undefined;
-        return { ...item, image: old?.image ?? { en: [], ar: [] } };
-      });
-
-      const keptIds = new Set(incoming.map((i) => i._id).filter(Boolean));
-      for (const e of existing) {
-        if (!keptIds.has(String(e._id))) orphaned.push(...imageIds(e.image));
-      }
-
-      about.set(`${section}.${key}`, merged);
     }
   }
+}
 
-  return orphaned;
-};
-
-// GET /v1/api/about-us (public)
-export const getAboutUsData = async (_req: Request, res: Response): Promise<void> => {
-  try {
-    await ensureDefaultAboutUs();
-    const about = await AboutUs.findOne();
-    res.status(200).json({ success: true, statusCode: 200, data: about });
-  } catch (error: any) {
-    res.status(500).json({ success: false, statusCode: 500, message: error.message });
+function handleError(res: Response, err: unknown) {
+  if (
+    duplicate(err) ||
+    (err instanceof Error &&
+      ["VersionError", "DocumentNotFoundError"].includes(err.name))
+  ) {
+    res.status(409).json({
+      success: false,
+      statusCode: 409,
+      message: "Content changed. Reload and try again.",
+    });
+    return;
   }
-};
+  console.error("About Us:", err);
+  res.status(500).json({
+    success: false,
+    statusCode: 500,
+    message: "About Us request failed",
+  });
+}
 
-// PATCH /v1/api/about-us (admin, multipart/form-data)
-// Body fields: hero, whoWeAre, ourStory, ourValues, nextChapter (JSON strings, all optional).
-// A new image replaces the old one for that language, and the old file is deleted from Cloudinary.
-export const updateAboutUsData = async (req: Request, res: Response): Promise<void> => {
+// GET /about-us — public; creates the original default content if absent.
+export async function getAboutUsData(_req: Request, res: Response) {
   try {
-    const parsed = updateAboutUsSchema.safeParse(normalizeBody(req.body));
+    const data = await getOrCreate();
+    res.status(200).json({ success: true, statusCode: 200, data });
+  } catch (err) {
+    handleError(res, err);
+  }
+}
+
+async function saveContent(req: Request, res: Response, create: boolean) {
+  try {
+    const parsed = updateAboutUsSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       res.status(400).json({
         success: false,
         statusCode: 400,
-        message: zodMessage(parsed.error),
+        message: "Invalid About Us data",
         errors: parsed.error.issues,
       });
       return;
     }
-
-    await ensureDefaultAboutUs();
-    const about = await AboutUs.findOne();
-    if (!about) {
-      res.status(404).json({ success: false, statusCode: 404, message: "About Us not found" });
+    if (
+      !create &&
+      !Object.values(parsed.data).some(
+        (section) => section && Object.keys(section).length,
+      )
+    ) {
+      res.status(400).json({
+        success: false,
+        statusCode: 400,
+        message: "No changes provided",
+      });
+      return;
+    }
+    if (create && (await AboutUs.exists({ _id: ABOUT_US_ID }))) {
+      res.status(409).json({
+        success: false,
+        statusCode: 409,
+        message: "About Us already exists. Use PATCH.",
+      });
       return;
     }
 
-    const toDelete: string[] = applyTextUpdates(about, parsed.data);
-    const files = req.files as Record<string, any[]> | undefined;
-
-    // Single images (hero photo, backgrounds, author photo ...)
-    for (const slot of SINGLE_IMAGE_SLOTS) {
-      for (const lang of LANGS) {
-        const incoming = files?.[slot.files[lang]];
-        if (!incoming?.length) continue;
-
-        const path = `${slot.section}.${slot.field}.${lang}`;
-        toDelete.push(...mediaIds(about.get(path)));
-
-        const added = await uploadMany(incoming, slot.folder, "image");
-        about.set(path, toMedia(added));
-      }
-    }
-
-    // Images that belong to list items (story step photos, country photos).
-    // The file field name ends with the item's position in the list.
-    for (const slot of ITEM_IMAGE_SLOTS) {
-      const count = (about.get(`${slot.section}.${slot.field}`) ?? []).length as number;
-
-      for (let i = 0; i < Math.min(count, MAX_ITEMS); i++) {
-        for (const lang of LANGS) {
-          const incoming = files?.[`${slot.files[lang]}${i}`];
-          if (!incoming?.length) continue;
-
-          const path = `${slot.section}.${slot.field}.${i}.image.${lang}`;
-          toDelete.push(...mediaIds(about.get(path)));
-
-          const added = await uploadMany(incoming, slot.folder, "image");
-          about.set(path, toMedia(added));
-        }
-      }
-    }
-
+    const about = create
+      ? new AboutUs({ _id: ABOUT_US_ID, ...DEFAULT_ABOUT_US })
+      : await getOrCreate();
+    const oldIds = collectImageIds(about.toObject());
+    applyUpdates(about, parsed.data);
     await about.save();
+    await removeOrphans(oldIds, about);
+    const statusCode = create ? 201 : 200;
+    res.status(statusCode).json({
+      success: true,
+      statusCode,
+      message: create ? "About Us created" : "About Us updated",
+      data: about,
+    });
+  } catch (err) {
+    handleError(res, err);
+  }
+}
 
-    // Delete replaced and orphaned images only after the document saved
-    await Promise.allSettled(toDelete.map((publicId) => deleteFromCloudinary(publicId, "image")));
+export const createAboutUsData = (req: Request, res: Response) =>
+  saveContent(req, res, true);
+export const updateAboutUsData = (req: Request, res: Response) =>
+  saveContent(req, res, false);
 
+// Resolve a whitelisted target, never an arbitrary client-supplied MongoDB path.
+function resolveImagePath(
+  about: AboutDocument,
+  target: ImageTarget,
+  itemId?: string,
+): string | null {
+  if (!imageLists.has(target)) return target;
+  const rows = (about.get(target) ?? []) as ImageRow[];
+  const index = rows.findIndex((item) => item.id === itemId);
+  return index === -1 ? null : `${target}.${index}.image`;
+}
+
+// PATCH /about-us/image — multipart: target, language, optional itemId, image.
+export async function updateAboutUsImage(req: Request, res: Response) {
+  let newMedia: IMedia | undefined;
+  try {
+    const parsed = imageUploadSchema.safeParse(req.body ?? {});
+    if (
+      !parsed.success ||
+      !req.file ||
+      !req.file.mimetype.startsWith("image/")
+    ) {
+      res.status(400).json({
+        success: false,
+        statusCode: 400,
+        message:
+          "Provide a valid image, target, language and itemId where required",
+        ...(parsed.success ? {} : { errors: parsed.error.issues }),
+      });
+      return;
+    }
+    const { target, language, itemId } = parsed.data;
+    const about = await getOrCreate();
+    const path = resolveImagePath(about, target, itemId);
+    if (!path) {
+      res.status(404).json({
+        success: false,
+        statusCode: 404,
+        message: "Image item not found",
+      });
+      return;
+    }
+    const oldIds = collectImageIds(about.toObject());
+    newMedia = await uploadBuffer(
+      req.file.buffer,
+      "atp-website/about-us",
+      "image",
+    );
+    // Replace this language only; preserve the other language.
+    about.set(`${path}.${language}`, [newMedia]);
+    await about.save();
+    newMedia = undefined; // MongoDB now references this image.
+    await removeOrphans(oldIds, about);
     res.status(200).json({
       success: true,
       statusCode: 200,
-      message: "About Us content updated successfully",
+      message: "Image updated",
       data: about,
     });
-  } catch (error: any) {
-    res.status(500).json({ success: false, statusCode: 500, message: error.message });
+  } catch (err) {
+    if (newMedia) await removeImages([newMedia.publicId]);
+    handleError(res, err);
   }
-};
+}
+
+// DELETE /about-us — the next GET automatically restores the defaults.
+export async function deleteAboutUsData(_req: Request, res: Response) {
+  try {
+    const about = await AboutUs.findByIdAndDelete(ABOUT_US_ID);
+    if (!about) {
+      res.status(404).json({
+        success: false,
+        statusCode: 404,
+        message: "About Us not found",
+      });
+      return;
+    }
+    await removeImages(collectImageIds(about.toObject()));
+    res.status(200).json({
+      success: true,
+      statusCode: 200,
+      message: "About Us deleted. Defaults will be recreated on next GET.",
+    });
+  } catch (err) {
+    handleError(res, err);
+  }
+}

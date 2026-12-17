@@ -2,6 +2,10 @@
 
 /* eslint-disable @next/next/no-img-element */
 import React, { useEffect, useRef, useState } from "react";
+import {
+  useAboutContent,
+  withAboutContent,
+} from "@/app/about/lib/useAboutContent";
 import { Fraunces } from "next/font/google";
 import { FiChevronLeft, FiChevronRight, FiX } from "react-icons/fi";
 
@@ -10,14 +14,6 @@ const fraunces = Fraunces({ subsets: ["latin"] });
 const imageShape = "polygon(0 6.9%, 100% 0, 100% 93.1%, 0 100%)";
 
 // Single slanted image on the right side
-const showcase = [
-  {
-    image: "/img/projects/1.avif",
-    shape: imageShape,
-    position: "inset-0",
-  },
-];
-const showcaseImages = showcase.map((item) => item.image);
 
 const curvePositions = ["left-[13.97%]", "left-[57.99%]"];
 
@@ -30,6 +26,12 @@ type SliderState = {
 };
 
 const ChooseArea = () => {
+  const { content, t, img, images, ui } = useAboutContent();
+  const section = content.hero;
+  const showcaseImages = images(section.heroImage);
+  const showcase = showcaseImages
+    .slice(0, 1)
+    .map((image) => ({ image, shape: imageShape, position: "inset-0" }));
   const dialogRef = useRef<HTMLDialogElement>(null);
   const touchX = useRef<number | null>(null);
   const [slider, setSlider] = useState<SliderState | null>(null);
@@ -72,7 +74,7 @@ const ChooseArea = () => {
         <div className="relative isolate bg-[#f3f4f6] px-5 py-12 sm:px-10 lg:px-16 lg:pb-24 lg:pt-20">
           {/* Logo watermark */}
           <img
-            src="/img/logo.webp"
+            src={img(content.watermark) || undefined}
             alt=""
             className="pointer-events-none absolute -bottom-10 left-0 -z-10 h-30 w-43.5 object-contain sm:h-85 sm:w-57 lg:h-50 lg:w-40"
           />
@@ -82,27 +84,25 @@ const ChooseArea = () => {
             <div>
               <p className="flex items-center gap-1.75 text-[12px] font-bold uppercase tracking-[0.2em] text-[#290c69]">
                 <span className="h-1 w-1 rounded-full bg-[#290c69]" />
-                Choosing AL THARWANEYA
+                {t(section.badge)}
               </p>
 
               <h2
                 className={`${fraunces.className} mt-5 text-[38px] font-light leading-[1.15] tracking-[-0.02em] text-[#3f4249] sm:text-[48px] xl:text-[64px]`}
               >
-                An Exclusive Real Estate {""}
-                <span className="font-semibold text-[#290c69]">Experience</span>
+                {t(section.title)}{" "}
+                <span className="font-semibold text-[#290c69]">
+                  {t(section.highlightedTitle)}
+                </span>
+                {t(section.titleSuffix) && <> {t(section.titleSuffix)}</>}
               </h2>
 
               {/* Project Gallery */}
               <p className="mt-10 text-[18px] font-semibold  tracking-[0.18em] text-[#3f4249]">
-                Built in Five Years, Recognized Among Real Estate Leaders.
+                {t(section.subtitle)}
               </p>
               <p className="mt-6 text-[15px] leading-[1.55] text-[#55565c]">
-                Established in 2013, Al Tharwaneya Property and General
-                Maintenance in Abu Dhabi offers comprehensive real estate
-                services, including buying, selling, renting, and maintenance
-                for various property types. Our experienced team holds all
-                necessary certificates and licenses, providing innovative
-                solutions and expert advice to lead in the industry.
+                {t(section.description)}
               </p>
             </div>
 
@@ -113,7 +113,10 @@ const ChooseArea = () => {
                   key={item.image}
                   type="button"
                   onClick={() => openSlider(showcaseImages, index)}
-                  aria-label={`View project image ${index + 1} in full screen`}
+                  aria-label={ui(
+                    `View project image ${index + 1} in full screen`,
+                    `عرض صورة المشروع ${index + 1} بملء الشاشة`,
+                  )}
                   className={`group absolute cursor-pointer bg-[#fadf32] focus-visible:bg-[#4169e1] ${item.position}`}
                   style={{ clipPath: item.shape }}
                 >
@@ -148,7 +151,7 @@ const ChooseArea = () => {
       {slider && (
         <dialog
           ref={dialogRef}
-          aria-label="Project gallery"
+          aria-label={ui("Project gallery", "معرض المشاريع")}
           onClose={() => setSlider(null)}
           onKeyDown={(e) => {
             if (e.key === "ArrowLeft") move(-1);
@@ -162,14 +165,17 @@ const ChooseArea = () => {
         >
           <img
             src={slider.images[slider.index]}
-            alt={`Project photo ${slider.index + 1}`}
+            alt={ui(
+              `Project photo ${slider.index + 1}`,
+              `صورة المشروع ${slider.index + 1}`,
+            )}
             className="absolute inset-0 h-full w-full object-contain px-3 py-24 sm:px-20"
           />
 
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
-            aria-label="Close gallery"
+            aria-label={ui("Close gallery", "إغلاق المعرض")}
             className={`${sliderButton} absolute right-4 top-4`}
           >
             <FiX />
@@ -180,7 +186,7 @@ const ChooseArea = () => {
               <button
                 type="button"
                 onClick={() => move(-1)}
-                aria-label="Previous photo"
+                aria-label={ui("Previous photo", "الصورة السابقة")}
                 className={`${sliderButton} sm:absolute sm:left-4 sm:top-1/2 sm:-translate-y-1/2`}
               >
                 <FiChevronLeft />
@@ -193,7 +199,7 @@ const ChooseArea = () => {
               <button
                 type="button"
                 onClick={() => move(1)}
-                aria-label="Next photo"
+                aria-label={ui("Next photo", "الصورة التالية")}
                 className={`${sliderButton} sm:absolute sm:right-4 sm:top-1/2 sm:-translate-y-1/2`}
               >
                 <FiChevronRight />
@@ -206,4 +212,4 @@ const ChooseArea = () => {
   );
 };
 
-export default ChooseArea;
+export default withAboutContent(ChooseArea);

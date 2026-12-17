@@ -1,183 +1,132 @@
-import { Document } from "mongoose";
-
 export interface ILocalizedString {
   en: string;
   ar: string;
 }
-
-// publicId is empty for the default images that live in the frontend /public folder
 export interface IMedia {
   url: string;
-  publicId?: string;
+  publicId: string;
 }
-
 export interface ILocalizedMedia {
   en: IMedia[];
   ar: IMedia[];
 }
 
-/* ---------- Sections ---------- */
-
-export interface IAboutHero {
-  title: ILocalizedString; // green part of the heading
-  subtitle: ILocalizedString; // white part of the heading
-  intro1: ILocalizedString;
-  intro2: ILocalizedString;
-  cta1Label: ILocalizedString;
-  cta1Href: string; // same link in both languages
-  cta2Label: ILocalizedString;
-  cta2Href: string;
-  speakLabel: ILocalizedString; // line under the buttons
-  heroImage: ILocalizedMedia; // photo on the right
-  bgImage: ILocalizedMedia; // dark background
-  stats: {
-    value: string;
-    label: ILocalizedString;
-    icon: string; // icon key the frontend maps, e.g. building, chart, star, google
-  }[];
-}
-
-export interface IAboutWhoWeAre {
+export interface IHeading {
   badge: ILocalizedString;
+  title: ILocalizedString;
+  highlightedTitle: ILocalizedString;
+  titleSuffix: ILocalizedString;
+}
+export interface ICard {
+  number: string;
   title: ILocalizedString;
   text: ILocalizedString;
-  quote: ILocalizedString;
-  buttonLabel: ILocalizedString;
-  buttonHref: string;
-  scriptText: ILocalizedString;
-  bgImage: ILocalizedMedia;
-  headerImage: ILocalizedMedia;
-  snapshotItems: {
-    label: ILocalizedString;
-    value: ILocalizedString;
-    text: ILocalizedString;
-    icon: string;
-  }[];
+  icon: string;
 }
-
-export interface IAboutOurStory {
-  badge: ILocalizedString;
-  narrative: ILocalizedString;
-  bgImage: ILocalizedMedia;
-  steps: {
-    number: string;
-    title: ILocalizedString;
-    text: ILocalizedString;
-    image: ILocalizedMedia;
-  }[];
-  quote: ILocalizedString;
-  authorName: ILocalizedString;
-  authorRole: ILocalizedString;
-  authorImage: ILocalizedMedia;
-}
-
-export interface IAboutOurValues {
+export interface IStat {
+  value: ILocalizedString;
   label: ILocalizedString;
-  title: ILocalizedString;
-  values: {
-    number: string;
-    title: ILocalizedString;
-    text: ILocalizedString;
-    icon: string;
-  }[];
+  icon?: string;
 }
-
-export interface IAboutNextChapter {
-  badge: ILocalizedString;
+export interface IImageItem {
+  id: string;
+  image: ILocalizedMedia;
+}
+export interface IMethodologyStep extends IImageItem {
+  number: string;
   title: ILocalizedString;
-  description: ILocalizedString;
-  scriptTagline: ILocalizedString;
-  bgImage: ILocalizedMedia;
-  countries: {
-    name: ILocalizedString;
+  text: ILocalizedString;
+  imageSide: "left" | "right";
+}
+export interface IMember extends IImageItem {
+  name: ILocalizedString;
+  role: ILocalizedString;
+}
+export interface ITeamMember extends IMember {
+  moveUp: number;
+  zoom: number;
+}
+export interface IAward extends IImageItem {
+  year: number;
+  by: ILocalizedString;
+  title: ILocalizedString;
+}
+export interface IAboutContent {
+  watermark: ILocalizedMedia;
+  hero: IHeading & {
+    subtitle: ILocalizedString;
+    description: ILocalizedString;
+    heroImage: ILocalizedMedia;
+  };
+  globalFootprint: IHeading & {
+    locations: { city: ILocalizedString; country: ILocalizedString }[];
+  };
+  counter: IHeading & { counters: IStat[] };
+  methodology: IHeading & { steps: IMethodologyStep[] };
+  market: IHeading & {
+    quote: ILocalizedString;
+    quoteAuthor: ILocalizedString;
+    description: ILocalizedString;
     image: ILocalizedMedia;
-  }[];
+  };
+  whoWeServe: IHeading & { cards: ICard[] };
+  quote: { text: ILocalizedString; author: ILocalizedString };
+  founder: IHeading & {
+    paragraphs: ILocalizedString[];
+    name: ILocalizedString;
+    role: ILocalizedString;
+    imageAlt: ILocalizedString;
+    image: ILocalizedMedia;
+  };
+  leadershipManagement: IHeading & { cards: ICard[] };
+  awards: IHeading & {
+    totalLabel: ILocalizedString;
+    swipeLabel: ILocalizedString;
+    items: IAward[];
+  };
+  leadership: IHeading & { members: IMember[] };
+  team: IHeading & {
+    buttonLabel: ILocalizedString;
+    buttonHref: string;
+    members: ITeamMember[];
+  };
+  successStory: IHeading & { cards: ICard[] };
+  faq: IHeading & {
+    items: { question: ILocalizedString; answer: ILocalizedString }[];
+  };
+  homeAbout: IHeading & {
+    description: ILocalizedString;
+    images: IImageItem[];
+    stats: IStat[];
+    buttonLabel: ILocalizedString;
+    buttonHref: string;
+  };
+  seo: {
+    title: ILocalizedString;
+    description: ILocalizedString;
+    keywords: { en: string[]; ar: string[] };
+    openGraph: {
+      title: ILocalizedString;
+      description: ILocalizedString;
+      type: "website";
+    };
+  };
 }
-
-// One document for the whole About page
-export interface IAboutUs extends Document {
-  hero: IAboutHero;
-  whoWeAre: IAboutWhoWeAre;
-  ourStory: IAboutOurStory;
-  ourValues: IAboutOurValues;
-  nextChapter: IAboutNextChapter;
-  createdAt: Date;
-  updatedAt: Date;
+export interface IAboutUs extends IAboutContent {
+  _id: string;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
-
-/* ---------- Constants shared by the controller and the route ---------- */
-
-export const SECTION_KEYS = [
-  "hero",
-  "whoWeAre",
-  "ourStory",
-  "ourValues",
-  "nextChapter",
+export const MAX_ITEMS = 30;
+export const IMAGE_TARGETS = [
+  "watermark",
+  "hero.heroImage",
+  "market.image",
+  "founder.image",
+  "methodology.steps",
+  "awards.items",
+  "leadership.members",
+  "team.members",
+  "homeAbout.images",
 ] as const;
-export type SectionKey = (typeof SECTION_KEYS)[number];
-
-// Most items allowed in any list (stats, steps, values, countries ...)
-export const MAX_ITEMS = 8;
-
-// Single images: one upload field per language
-export const SINGLE_IMAGE_SLOTS = [
-  {
-    section: "hero",
-    field: "heroImage",
-    folder: "audit-website/about/hero",
-    files: { en: "heroImageEn", ar: "heroImageAr" },
-  },
-  {
-    section: "hero",
-    field: "bgImage",
-    folder: "audit-website/about/hero",
-    files: { en: "heroBgEn", ar: "heroBgAr" },
-  },
-  {
-    section: "whoWeAre",
-    field: "bgImage",
-    folder: "audit-website/about/who",
-    files: { en: "whoWeAreBgEn", ar: "whoWeAreBgAr" },
-  },
-  {
-    section: "whoWeAre",
-    field: "headerImage",
-    folder: "audit-website/about/who",
-    files: { en: "whoWeAreHeaderEn", ar: "whoWeAreHeaderAr" },
-  },
-  {
-    section: "ourStory",
-    field: "bgImage",
-    folder: "audit-website/about/story",
-    files: { en: "ourStoryBgEn", ar: "ourStoryBgAr" },
-  },
-  {
-    section: "ourStory",
-    field: "authorImage",
-    folder: "audit-website/about/story",
-    files: { en: "ourStoryAuthorEn", ar: "ourStoryAuthorAr" },
-  },
-  {
-    section: "nextChapter",
-    field: "bgImage",
-    folder: "audit-website/about/next",
-    files: { en: "nextChapterBgEn", ar: "nextChapterBgAr" },
-  },
-] as const;
-
-// Images that belong to a list item. The upload field name is the prefix plus
-// the item's position in the list, e.g. ourStoryStepImageEn0, ourStoryStepImageAr3
-export const ITEM_IMAGE_SLOTS = [
-  {
-    section: "ourStory",
-    field: "steps",
-    folder: "audit-website/about/story",
-    files: { en: "ourStoryStepImageEn", ar: "ourStoryStepImageAr" },
-  },
-  {
-    section: "nextChapter",
-    field: "countries",
-    folder: "audit-website/about/next",
-    files: { en: "nextChapterCountryImageEn", ar: "nextChapterCountryImageAr" },
-  },
-] as const;
+export type ImageTarget = (typeof IMAGE_TARGETS)[number];

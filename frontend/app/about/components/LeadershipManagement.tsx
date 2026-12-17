@@ -1,53 +1,45 @@
+"use client";
+
 import React from "react";
+import {
+  useAboutContent,
+  aboutIcon,
+  withAboutContent,
+} from "@/app/about/lib/useAboutContent";
 import { Fraunces } from "next/font/google";
-import { LuCompass, LuDiamond, LuHandshake } from "react-icons/lu";
 
 const fraunces = Fraunces({ subsets: ["latin"], style: ["normal", "italic"] });
 
-const audiences = [
-  {
-    number: "01",
-    title: "Advisory & Sales",
-    text: "Market expertise backed by analytical thinking, a deep understanding of investor psychology and exit strategies, and multilingual, multicultural client engagement.",
-    icon: LuDiamond,
-  },
-  {
-    number: "02",
-    title: "Property Operations",
-    text: "Asset oversight, tenant relations, maintenance coordination, and post-handover property management focused on long-term performance.",
-    icon: LuCompass,
-  },
-  {
-    number: "03",
-    title: "Governance & Standards",
-    text: "Transactions managed through licensed and regulated partners, with processes aligned to financial, regulatory, and digital compliance, supported by strict confidentiality and data protection.",
-    icon: LuHandshake,
-  },
-];
-
 const LeadershipManagement = () => {
+  const { content, t } = useAboutContent();
+  const section = content.leadershipManagement;
+  const audiences = section.cards;
+
   return (
     <section className="mx-auto w-full max-w-screen-2xl px-4 py-0 sm:px-6 lg:px-10">
       <div className=" overflow-hidden bg-white px-10 py-10  lg:gap-10 lg:px-20 lg:py-20">
         <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#290c69]">
           <span className="h-1.5 w-1.5 rounded-full bg-[#290c69]" />
-          Leadership & Management
+          {t(section.badge)}
         </p>
 
         <h2
           className={`${fraunces.className} mt-4 text-3xl font-semibold text-[#3f4249] sm:text-[40px] max-w-170`}
         >
-          Expertise, {""}
-          <span className="font-semibold text-[#290c69]"> Structured.</span>
+          {t(section.title)}{" "}
+          <span className="font-semibold text-[#290c69]">
+            {t(section.highlightedTitle)}
+          </span>
+          {t(section.titleSuffix) && <> {t(section.titleSuffix)}</>}
         </h2>
 
         <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:mt-10 lg:grid-cols-4">
-          {audiences.map((item) => {
-            const Icon = item.icon;
+          {audiences.map((item, index) => {
+            const Icon = aboutIcon(item.icon);
 
             return (
               <article
-                key={item.number}
+                key={index}
                 className="rounded-[28px] bg-[#f2f3f5] p-5 lg:p-5.5"
               >
                 <p className="text-[9px] font-semibold tracking-[0.3em] text-[#8a8d94]">
@@ -59,11 +51,11 @@ const LeadershipManagement = () => {
                 </span>
 
                 <h3 className="mt-4 text-[20px] font-semibold leading-[1.15] tracking-[-0.01em] text-[#1b1d1f] lg:text-[22px]">
-                  {item.title}
+                  {t(item.title)}
                 </h3>
 
                 <p className="mt-3.5 text-[12px] leading-[1.55] text-[#5f626a]">
-                  {item.text}
+                  {t(item.text)}
                 </p>
               </article>
             );
@@ -74,4 +66,4 @@ const LeadershipManagement = () => {
   );
 };
 
-export default LeadershipManagement;
+export default withAboutContent(LeadershipManagement);

@@ -1,5 +1,11 @@
+"use client";
+
 /* eslint-disable @next/next/no-img-element */
 import React from "react";
+import {
+  useAboutContent,
+  withAboutContent,
+} from "@/app/about/lib/useAboutContent";
 import { Fraunces, Manrope } from "next/font/google";
 
 const fraunces = Fraunces({ subsets: ["latin"] });
@@ -7,20 +13,10 @@ const manrope = Manrope({ subsets: ["latin"] });
 
 const curvePositions = ["left-[13.97%]", "left-[57.99%]"];
 
-const team = [
-  {
-    name: "ABDULLA KHALFAN SALEM MIFTAH ALMANSOORI",
-    role: "Chairman",
-    image: "/img/team/chairman.webp",
-  },
-  {
-    name: "SHAKEEL NASIRUDDIN KHAN",
-    role: "Chief Executive Officer",
-    image: "/img/team/CEO STANDING.webp",
-  },
-];
-
 const Ourleadership = () => {
+  const { content, t, img } = useAboutContent();
+  const section = content.leadership;
+  const team = section.members;
   return (
     <section
       className={`${manrope.className} mx-auto w-full max-w-screen-2xl px-4 sm:px-6 lg:px-10`}
@@ -48,7 +44,7 @@ const Ourleadership = () => {
 
           {/* Logo watermark */}
           <img
-            src="/img/logo.webp"
+            src={img(content.watermark) || undefined}
             alt=""
             className="pointer-events-none absolute -bottom-10 left-0 -z-10 h-30 w-43.5 object-contain sm:h-85 sm:w-57 lg:h-50 lg:w-40"
           />
@@ -57,34 +53,37 @@ const Ourleadership = () => {
           <div>
             <p className="flex items-center gap-2 text-[13px] font-bold uppercase tracking-[0.18em] text-[#290c69]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#290c69]" />
-              Meet Our Experts
+              {t(section.badge)}
             </p>
             <h2
               className={`${fraunces.className} mt-4 text-3xl font-semibold text-[#3f4249] sm:text-[40px]`}
             >
-              Our{" "}
-              <span className="font-semibold text-[#290c69]">leadership.</span>
+              {t(section.title)}{" "}
+              <span className="font-semibold text-[#290c69]">
+                {t(section.highlightedTitle)}
+              </span>
+              {t(section.titleSuffix) && <> {t(section.titleSuffix)}</>}
             </h2>
           </div>
 
           {/* Team cards */}
           <ul className="mt-12 grid max-w-180 gap-10 sm:grid-cols-2">
             {team.map((member) => (
-              <li key={member.name}>
+              <li key={member.id}>
                 <div className="relative aspect-320/427 overflow-hidden rounded-[40px] bg-[#344a65] shadow-[0_20px_40px_rgba(15,23,42,0.12)]">
                   <img
-                    src={member.image}
-                    alt={`${member.name}, ${member.role}`}
+                    src={img(member.image) || undefined}
+                    alt={`${t(member.name)}, ${t(member.role)}`}
                     className="absolute inset-0 h-full w-full object-cover object-top"
                   />
                 </div>
                 <h3
                   className={`${fraunces.className} mt-5 text-xl font-light leading-snug text-[#17181c]`}
                 >
-                  {member.name}
+                  {t(member.name)}
                 </h3>
                 <p className="mt-1.5 text-xs uppercase tracking-[0.15em] text-[#4a5568]">
-                  {member.role}
+                  {t(member.role)}
                 </p>
               </li>
             ))}
@@ -95,4 +94,4 @@ const Ourleadership = () => {
   );
 };
 
-export default Ourleadership;
+export default withAboutContent(Ourleadership);

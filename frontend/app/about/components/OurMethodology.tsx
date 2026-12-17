@@ -1,36 +1,20 @@
+"use client";
+
 /* eslint-disable @next/next/no-img-element */
 import React from "react";
+import {
+  useAboutContent,
+  withAboutContent,
+} from "@/app/about/lib/useAboutContent";
 import { Fraunces, Inter } from "next/font/google";
 
 const fraunces = Fraunces({ subsets: ["latin"] });
 const inter = Inter({ subsets: ["latin"] });
 
-// Replace the image paths with your own files.
-const steps = [
-  {
-    number: "01",
-    title: "Our Mission",
-    text: "Excel in real estate with quality, transparency, sustainability, and innovation, your trusted partner in property excellence.",
-    image: "/img/projects/1.avif",
-    imageSide: "left",
-  },
-  {
-    number: "02",
-    title: "Our Vision",
-    text: "At ATP, we aim to lead in Real Estate and Maintenance, setting gold standards for success.",
-    image: "/img/projects/2.avif",
-    imageSide: "right",
-  },
-  {
-    number: "03",
-    title: "Core Values",
-    text: "A dedication to continuous development and innovation in the real estate and maintenance services field, with a focus on meeting evolving customer demands.",
-    image: "/img/projects/3.avif",
-    imageSide: "left",
-  },
-];
-
 const OurMethodology = () => {
+  const { content, t, img } = useAboutContent();
+  const section = content.methodology;
+  const steps = section.steps;
   return (
     <section className="mx-auto w-full max-w-screen-2xl px-4 py-0 sm:px-6 lg:px-10">
       <div className="overflow-hidden bg-white px-10 py-10 lg:px-20 lg:py-20">
@@ -38,15 +22,17 @@ const OurMethodology = () => {
 
         <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#290c69]">
           <span className="h-1.5 w-1.5 rounded-full bg-[#290c69]" />
-          Our Values
+          {t(section.badge)}
         </p>
 
         <h2
           className={`${fraunces.className} mt-4 text-3xl font-semibold text-[#3f4249] sm:text-[40px] max-w-170`}
         >
-          We deliver Real Estate
-          {""}
-          <span className="font-semibold text-[#290c69]"> projects</span>
+          {t(section.title)}{" "}
+          <span className="font-semibold text-[#290c69]">
+            {t(section.highlightedTitle)}
+          </span>
+          {t(section.titleSuffix) && <> {t(section.titleSuffix)}</>}
         </h2>
 
         {/* Timeline */}
@@ -66,8 +52,8 @@ const OurMethodology = () => {
               >
                 <div className="aspect-4/3 w-full overflow-hidden rounded-2xl bg-gray-200 shadow-sm lg:rounded-3xl">
                   <img
-                    src={step.image}
-                    alt={step.title}
+                    src={img(step.image) || undefined}
+                    alt={t(step.title)}
                     className="h-full w-full object-cover"
                   />
                 </div>
@@ -90,19 +76,19 @@ const OurMethodology = () => {
                 <h3
                   className={`${fraunces.className} mt-2 text-[14px] font-normal leading-tight text-[#2b2b2b] sm:text-[18px] lg:mt-3 lg:text-[24px]`}
                 >
-                  {step.title}
+                  {t(step.title)}
                 </h3>
                 <p
                   className={`${inter.className} mt-2 text-[8px] leading-normal text-[#6b6d74] sm:text-[11px] lg:mt-3 lg:text-[14px] lg:leading-[1.6]`}
                 >
-                  {step.text}
+                  {t(step.text)}
                 </p>
               </div>
             );
 
             return (
               <div
-                key={step.number}
+                key={step.id}
                 className="relative grid grid-cols-2 items-center py-2.5 lg:py-5"
               >
                 {/* Dot on the line */}
@@ -131,4 +117,4 @@ const OurMethodology = () => {
   );
 };
 
-export default OurMethodology;
+export default withAboutContent(OurMethodology);

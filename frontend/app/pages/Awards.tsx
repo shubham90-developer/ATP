@@ -1,81 +1,40 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useAboutContent,
+  withAboutContent,
+} from "@/app/about/lib/useAboutContent";
 import { Fraunces, Manrope } from "next/font/google";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
 const fraunces = Fraunces({ subsets: ["latin"], style: ["normal", "italic"] });
 const manrope = Manrope({ subsets: ["latin"] });
 
-// Sample data from the design. Replace with your own awards.
-const awards = [
-  {
-    id: 1,
-    year: 2026,
-    by: "Binghatti",
-    title: "Broker Recognition Award",
-    image: "/img/about/2.jpg",
-  },
-  {
-    id: 2,
-    year: 2026,
-    by: "Azizi",
-    title: "Channel Partnership Award",
-    image: "/img/about/3.jpg",
-  },
-  {
-    id: 3,
-    year: 2026,
-    by: "dubizzle",
-    title: "Agency of the Year",
-    image: "/img/about/3.jpg",
-  },
-  {
-    id: 4,
-    year: 2026,
-    by: "Modon",
-    title: "Top Broker Award",
-    image: "/img/about/2.jpg",
-  },
-  {
-    id: 5,
-    year: 2025,
-    by: "Aldar · SODIC",
-    title: "Top #1 Performing Broker Agency",
-    image: "/img/about/3.jpg",
-  },
-  {
-    id: 6,
-    year: 2025,
-    by: "Company Name",
-    title: "Award Title",
-    image: "/img/about/2.jpg",
-  },
-];
-
-const TOTAL_LABEL = "18+ recognitions";
-
 const arrowButton =
   "flex h-[46px] w-[46px] cursor-pointer items-center justify-center rounded-full border border-[#290c69] bg-[#290c69] text-lg text-white transition-colors duration-300 disabled:cursor-default disabled:border-gray-300 disabled:bg-black";
 
 const Awards = () => {
+  const { content, t, img, ui } = useAboutContent();
+  const section = content.awards;
+  const awards = section.items;
   const trackRef = useRef<HTMLUListElement>(null);
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(true);
 
-  const updateButtons = () => {
+  const updateButtons = useCallback(() => {
     const track = trackRef.current;
     if (!track) return;
     setCanPrev(track.scrollLeft > 2);
     setCanNext(track.scrollLeft + track.clientWidth < track.scrollWidth - 2);
-  };
+  }, []);
 
   useEffect(() => {
     updateButtons();
     window.addEventListener("resize", updateButtons);
     return () => window.removeEventListener("resize", updateButtons);
-  }, []);
+  }, [updateButtons, awards.length]);
 
   // Slide by one card
   const slide = (direction: number) => {
@@ -103,30 +62,30 @@ const Awards = () => {
           <div>
             <p className="flex items-center gap-2 text-[13px] font-bold uppercase tracking-[0.18em] text-[#290c69]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#290c69]" />
-              Recognition
+              {t(section.badge)}
             </p>
 
             <h2
               className={`${fraunces.className} mt-4 text-3xl font-semibold text-[#3f4249] sm:text-[40px] max-w-170`}
             >
-              Award-winning,{" "}
+              {t(section.title)}{" "}
               <span className="font-semibold text-[#290c69]">
-                {" "}
-                by every measure.
+                {t(section.highlightedTitle)}
               </span>
+              {t(section.titleSuffix) && <> {t(section.titleSuffix)}</>}
             </h2>
           </div>
 
           <div className="flex items-center justify-between gap-5">
             <p className="text-[13px] font-semibold tracking-[0.08em] text-[#4a4a4a]">
-              {TOTAL_LABEL} · swipe →
+              {t(section.totalLabel)} · {t(section.swipeLabel)}
             </p>
             <div className="flex gap-2.5">
               <button
                 type="button"
                 onClick={() => slide(-1)}
                 disabled={!canPrev}
-                aria-label="Previous awards"
+                aria-label={ui("Previous awards", "الجوائز السابقة")}
                 className={arrowButton}
               >
                 <FiChevronLeft />
@@ -135,7 +94,7 @@ const Awards = () => {
                 type="button"
                 onClick={() => slide(1)}
                 disabled={!canNext}
-                aria-label="Next awards"
+                aria-label={ui("Next awards", "الجوائز التالية")}
                 className={arrowButton}
               >
                 <FiChevronRight />
@@ -147,6 +106,7 @@ const Awards = () => {
         {/* Timeline slider */}
         <ul
           ref={trackRef}
+          dir="ltr"
           onScroll={updateButtons}
           className="mt-10 flex snap-x snap-mandatory gap-8 overflow-x-auto overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden"
         >
@@ -158,6 +118,7 @@ const Awards = () => {
             return (
               <li
                 key={award.id}
+                dir={ui("ltr", "rtl")}
                 className="grid w-55 shrink-0 snap-start grid-rows-[256px_56px_256px]"
               >
                 {/* Card */}
@@ -168,8 +129,8 @@ const Awards = () => {
                 >
                   <div className="aspect-129/100 overflow-hidden rounded-2xl bg-[#475b70]">
                     <img
-                      src={award.image}
-                      alt={`${award.title} - ${award.by}`}
+                      src={img(award.image) || undefined}
+                      alt={`${t(award.title)} - ${t(award.by)}`}
                       draggable={false}
                       className="h-full w-full object-cover"
                     />
@@ -177,10 +138,10 @@ const Awards = () => {
                   <p
                     className={`${fraunces.className} mt-3 text-[15px] font-semibold text-[#fadf32]`}
                   >
-                    {award.year} · {award.by}
+                    {award.year} · {t(award.by)}
                   </p>
                   <h3 className="mt-1 text-sm font-bold leading-snug text-white">
-                    {award.title}
+                    {t(award.title)}
                   </h3>
                 </article>
 
@@ -207,4 +168,4 @@ const Awards = () => {
   );
 };
 
-export default Awards;
+export default withAboutContent(Awards);

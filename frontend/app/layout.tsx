@@ -8,6 +8,7 @@ import PrivacyModel from "./components/PrivacyModel";
 import LanguageToggle from "./components/LanguageToggle";
 import WhatsApp from "./components/WhatsApp";
 import { Suspense } from "react";
+import StoreProvider from "./providers/StoreProvider";
 
 const manrope = Manrope({
   variable: "--font-manrope",
@@ -53,18 +54,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               opacity: 1,
             }}
           />
-          <LanguageToggle>
-            <Suspense fallback="loading">
-              <Navbar />
-            </Suspense>
-            {children}
-            <Suspense fallback="loading">
-              <MobileMenu />
-            </Suspense>
-            <Footer />
-            <PrivacyModel />
-            <WhatsApp />
-          </LanguageToggle>
+          <StoreProvider>
+            <LanguageToggle>
+              <Suspense fallback="loading">
+                <Navbar />
+              </Suspense>
+              {children}
+              <Suspense fallback="loading">
+                <MobileMenu />
+              </Suspense>
+              <Footer />
+              <PrivacyModel />
+              <WhatsApp />
+            </LanguageToggle>
+          </StoreProvider>
         </div>
       </body>
     </html>
