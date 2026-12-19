@@ -1,9 +1,10 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
 import React from "react";
 import TopBanner from "./components/TopBanner";
 import Services from "./components/Services";
 import HowWeWork from "./components/HowWeWork";
 import Area from "./components/Area";
+import { ServicesBoundary } from "./lib/useServicesContent";
 
 export const metadata: Metadata = {
   title: "AL THARWANEYA | Interior Solutions & Operable Walls UAE",
@@ -26,13 +27,16 @@ export const metadata: Metadata = {
     type: "website",
   },
 };
+
 const ServicesPage = () => {
   return (
     <main>
-      <TopBanner />
-      <Services />
-      <HowWeWork />
-      <Area />
+      <ServicesBoundary>
+        <TopBanner />
+        <Services />
+        <HowWeWork />
+        <Area />
+      </ServicesBoundary>
     </main>
   );
 };

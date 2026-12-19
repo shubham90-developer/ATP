@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
+import { useProjectContent } from "@/app/projects/lib/useProjectsContent";
 import React, { useState } from "react";
 import { Fraunces, Manrope } from "next/font/google";
 
@@ -9,34 +10,19 @@ const manrope = Manrope({ subsets: ["latin"] });
 
 const curvePositions = ["left-[14%]", "left-[58%]"];
 
-// Placeholders: replace with real client reviews
-const testimonials = [
-  {
-    text: "Client review one goes here.",
-    name: "Client Name 1",
-    role: "Resident",
-    rating: 5,
-  },
-  {
-    text: "Client review two goes here.",
-    name: "Client Name 2",
-    role: "Resident",
-    rating: 5,
-  },
-  {
-    text: "Client review three goes here.",
-    name: "Client Name 3",
-    role: "Resident",
-    rating: 5,
-  },
-];
-
 const Testimonials = () => {
+  const { project, section, t, img } = useProjectContent();
+  const content = project.testimonials;
+  const testimonials = content.items;
   const [index, setIndex] = useState(0);
-  const item = testimonials[index];
-
+  if (!content.enabled || !testimonials.length) return null;
+  const item = testimonials[index % testimonials.length];
   const move = (step: number) =>
-    setIndex((i) => (i + step + testimonials.length) % testimonials.length);
+    setIndex(
+      (i) =>
+        ((i % testimonials.length) + step + testimonials.length) %
+        testimonials.length,
+    );
 
   const arrow =
     "absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-[#290c69] text-white shadow-md";
@@ -59,21 +45,23 @@ const Testimonials = () => {
 
           {/* Logo watermark */}
           <img
-            src="/img/logo.webp"
+            src={img(section.watermark) || undefined}
             alt=""
             className="pointer-events-none absolute bottom-3.5 left-5 -z-10 hidden h-47.5 w-40 object-contain opacity-60 lg:block"
           />
 
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#290c69]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#290c69]" />
-            Client Feedback
+            {t(content.badge)}
           </p>
 
           <h2
             className={`${fraunces.className} mt-4 max-w-170 text-3xl font-semibold text-[#3f4249] sm:text-[40px]`}
           >
-            Trusted by Businesses, Valued by{" "}
-            <span className="font-semibold text-[#290c69]">Clients</span>
+            {t(content.title)}{" "}
+            <span className="font-semibold text-[#290c69]">
+              {t(content.highlightedTitle)}
+            </span>
           </h2>
 
           {/* Cards */}
@@ -86,27 +74,27 @@ const Testimonials = () => {
                 {"★".repeat(item.rating)}
               </p>
               <p className="mt-3 min-h-14 text-base text-[#3f4249]">
-                {item.text}
+                {t(item.text)}
               </p>
 
               <div className="mt-5 flex items-center justify-center gap-3 text-start">
                 <img
-                  src="/img/logo.webp"
+                  src={img(item.image) || img(section.watermark) || undefined}
                   alt=""
                   className="h-11 w-11 rounded-full border-2 border-[#290c69] object-contain"
                 />
                 <div>
                   <p className="text-sm font-bold text-[#290c69]">
-                    {item.name}
+                    {t(item.name)}
                   </p>
-                  <p className="text-xs text-gray-500">{item.role}</p>
+                  <p className="text-xs text-gray-500">{t(item.role)}</p>
                 </div>
               </div>
             </div>
 
             <button
               type="button"
-              aria-label="Previous review"
+              aria-label={t(section.controls.previousReview)}
               onClick={() => move(-1)}
               className={`${arrow} left-3`}
             >
@@ -114,7 +102,7 @@ const Testimonials = () => {
             </button>
             <button
               type="button"
-              aria-label="Next review"
+              aria-label={t(section.controls.nextReview)}
               onClick={() => move(1)}
               className={`${arrow} right-3`}
             >

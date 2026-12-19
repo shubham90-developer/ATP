@@ -54,20 +54,32 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               opacity: 1,
             }}
           />
-          <StoreProvider>
-            <LanguageToggle>
-              <Suspense fallback="loading">
-                <Navbar />
-              </Suspense>
-              {children}
-              <Suspense fallback="loading">
-                <MobileMenu />
-              </Suspense>
-              <Footer />
-              <PrivacyModel />
-              <WhatsApp />
-            </LanguageToggle>
-          </StoreProvider>
+
+          <Suspense
+            fallback={
+              <div className="flex min-h-screen items-center justify-center">
+                Loading...
+              </div>
+            }
+          >
+            <StoreProvider>
+              <LanguageToggle>
+                <Suspense fallback="Loading...">
+                  <Navbar />
+                </Suspense>
+
+                {children}
+
+                <Suspense fallback="Loading...">
+                  <MobileMenu />
+                </Suspense>
+
+                <Footer />
+                <PrivacyModel />
+                <WhatsApp />
+              </LanguageToggle>
+            </StoreProvider>
+          </Suspense>
         </div>
       </body>
     </html>

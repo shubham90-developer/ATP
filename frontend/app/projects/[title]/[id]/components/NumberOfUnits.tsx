@@ -1,19 +1,18 @@
+"use client";
+
 /* eslint-disable @next/next/no-img-element */
+import { useProjectContent } from "@/app/projects/lib/useProjectsContent";
 import React from "react";
 import { Fraunces, Manrope } from "next/font/google";
 const fraunces = Fraunces({ subsets: ["latin"], style: ["normal", "italic"] });
 const manrope = Manrope({ subsets: ["latin"] });
 
-const counters = [
-  { value: "7", label: "1 BHK" },
-  { value: "15", label: "2 BHK" },
-  { value: "4", label: "3 BHK" },
-  { value: "28", label: "Total Units" },
-];
-
 const curvePositions = ["left-[14%]", "left-[58%]"];
 
 const NumberOfUnits = () => {
+  const { project, section, t, img } = useProjectContent();
+  const content = project.unitSummary;
+  if (!content.enabled || !content.counters.length) return null;
   return (
     <section
       className={`${manrope.className} mx-auto w-full max-w-screen-2xl px-4 sm:px-6 lg:px-10`}
@@ -41,29 +40,31 @@ const NumberOfUnits = () => {
 
           {/* Logo watermark */}
           <img
-            src="/img/logo.webp"
+            src={img(section.watermark) || undefined}
             alt=""
             className="pointer-events-none absolute bottom-3.5 left-5 -z-10 hidden h-47.5 w-40 object-contain opacity-60 lg:block"
           />
 
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#290c69]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#290c69]" />
-            AL Shamkha
+            {t(content.badge)}
           </p>
 
           <h2
             className={`${fraunces.className} mt-4 text-3xl font-semibold text-[#3f4249] sm:text-[40px] max-w-170`}
           >
-            NUMBER OF {""}
-            <span className="font-semibold text-[#290c69]">UNITS</span>
+            {t(content.title)}{" "}
+            <span className="font-semibold text-[#290c69]">
+              {t(content.highlightedTitle)}
+            </span>
           </h2>
 
           {/* Cards */}
           {/* Cards */}
           <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {counters.map((item) => (
+            {content.counters.map((item, index) => (
               <div
-                key={item.label}
+                key={index}
                 className="relative flex min-h-28.5 flex-col justify-center overflow-hidden rounded-4xl bg-white px-6.5 py-5 shadow-[0_22px_44px_rgba(40,44,52,0.1)]"
               >
                 {/* House watermark */}
@@ -83,10 +84,10 @@ const NumberOfUnits = () => {
                 </svg>
 
                 <p className="relative text-[32px] font-semibold leading-none tracking-[-0.02em] text-[#290c69]">
-                  {item.value}
+                  {t(item.value)}
                 </p>
                 <p className="relative mt-2.5 text-[13px] font-semibold leading-tight text-[#111]">
-                  {item.label}
+                  {t(item.label)}
                 </p>
               </div>
             ))}

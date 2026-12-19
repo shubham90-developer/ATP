@@ -1,48 +1,52 @@
 "use client";
 
 import React, { useState } from "react";
+import { useProjectContent } from "@/app/projects/lib/useProjectsContent";
 import { Fraunces } from "next/font/google";
 
 const fraunces = Fraunces({ subsets: ["latin"], style: ["normal", "italic"] });
 
 const columns = [
-  { key: "community", label: "Community" },
-  { key: "property", label: "Property Name" },
-  { key: "code", label: "End Unit Code" },
-  { key: "status", label: "Status" },
-  { key: "type", label: "Unit Type" },
-  { key: "bedroom", label: "Bedroom" },
-  { key: "view", label: "Unit View" },
+  { key: "community" },
+  { key: "property" },
+  { key: "code" },
+  { key: "status" },
+  { key: "type" },
+  { key: "bedroom" },
+  { key: "view" },
 ] as const;
 
 type Key = (typeof columns)[number]["key"];
 
-// Replace with your real data
-const units: Record<Key, string>[] = [
-  ["094", "6BHK"],
-  ["054", "5BHK"],
-  ["173", "6BHK"],
-  ["187", "4BHK"],
-  ["138", "6BHK"],
-].map(([no, bedroom]) => ({
-  community: "AlReeman2",
-  property: "Fay Alreeman",
-  code: `AlReeman2-N5A-V-${no}`,
-  status: "Available",
-  type: "Villa",
-  bedroom,
-  view: "Standard B2B",
-}));
-
 const AvalibleUints = () => {
+  const { project, section, t } = useProjectContent();
+  const content = project.availableUnits;
+  const table = section.unitTable;
   const [search, setSearch] = useState("");
-  const [perPage, setPerPage] = useState(10);
-  const [page, setPage] = useState(1);
+  const [pageSize, setPerPage] = useState<number | null>(null);
+  const perPage =
+    pageSize !== null && table.pageSizes.includes(pageSize)
+      ? pageSize
+      : table.pageSizes[0] || 10;
+  const [requestedPage, setPage] = useState(1);
   const [sort, setSort] = useState<{ key: Key; asc: boolean } | null>(null);
 
-  const rows = units.filter((unit) =>
-    Object.values(unit).join(" ").toLowerCase().includes(search.toLowerCase()),
-  );
+  const rows = content.items
+    .map((unit) => ({
+      code: unit.code,
+      community: t(unit.community),
+      property: t(unit.property),
+      status: t(unit.status),
+      type: t(unit.type),
+      bedroom: t(unit.bedroom),
+      view: t(unit.view),
+    }))
+    .filter((unit) =>
+      Object.values(unit)
+        .join(" ")
+        .toLowerCase()
+        .includes(search.toLowerCase()),
+    );
   if (sort) {
     rows.sort(
       (a, b) => a[sort.key].localeCompare(b[sort.key]) * (sort.asc ? 1 : -1),
@@ -50,11 +54,14 @@ const AvalibleUints = () => {
   }
 
   const totalPages = Math.max(1, Math.ceil(rows.length / perPage));
+  const page = Math.min(requestedPage, totalPages);
   const start = (page - 1) * perPage;
   const visible = rows.slice(start, start + perPage);
 
   const pageButton =
     "rounded-xl border border-gray-200 px-3 py-2 disabled:opacity-40";
+
+  if (!content.enabled) return null;
 
   return (
     <section className="mx-auto w-full max-w-screen-2xl px-4 py-0 sm:px-6 lg:px-10">
@@ -63,13 +70,16 @@ const AvalibleUints = () => {
         <div>
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#290c69]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#290c69]" />
-            AL Shamkha
+            {t(content.badge)}
           </p>
 
           <h2
             className={`${fraunces.className} mt-4 max-w-xl text-3xl font-semibold leading-tight text-[#3f4249] sm:text-[40px]`}
           >
-            Available <span className="text-[#290c69]"> Units.</span>
+            {t(content.title)}{" "}
+            <span className="text-[#290c69]">
+              {t(content.highlightedTitle)}
+            </span>
           </h2>
         </div>
 
@@ -77,7 +87,7 @@ const AvalibleUints = () => {
         <div className="mt-6 rounded-3xl border border-[#4169e1]/40 bg-white p-4 text-sm text-[#290c69] shadow-xl sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="flex items-center gap-2">
-              Show
+              {t(table.show)}
               <select
                 value={perPage}
                 onChange={(e) => {
@@ -86,19 +96,19 @@ const AvalibleUints = () => {
                 }}
                 className="rounded-xl border border-gray-300 bg-white px-3 py-2"
               >
-                {[10, 25, 50].map((n) => (
+                {table.pageSizes.map((n) => (
                   <option key={n} value={n}>
                     {n}
                   </option>
                 ))}
               </select>
-              entries
+              {t(table.entries)}
             </label>
 
             <input
               type="search"
-              aria-label="Search units"
-              placeholder="Search..."
+              aria-label={t(table.searchPlaceholder)}
+              placeholder={t(table.searchPlaceholder)}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -133,7 +143,7 @@ const AvalibleUints = () => {
                           })
                         }
                       >
-                        {col.label} ↕
+                        {t(table.columns[col.key])} ↕
                       </button>
                     </th>
                   ))}
@@ -169,7 +179,7 @@ const AvalibleUints = () => {
                 {visible.length === 0 && (
                   <tr>
                     <td colSpan={columns.length} className="p-6 text-center">
-                      No units found
+                      {t(table.emptyMessage)}
                     </td>
                   </tr>
                 )}
@@ -179,8 +189,9 @@ const AvalibleUints = () => {
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <p>
-              Showing {rows.length ? start + 1 : 0} to {start + visible.length}{" "}
-              of {rows.length} entries
+              {t(table.showing)} {rows.length ? start + 1 : 0} {t(table.to)}{" "}
+              {start + visible.length} {t(table.of)} {rows.length}{" "}
+              {t(table.entries)}
             </p>
             <div className="flex gap-2">
               <button
@@ -189,7 +200,7 @@ const AvalibleUints = () => {
                 onClick={() => setPage(page - 1)}
                 className={pageButton}
               >
-                Previous
+                {t(table.previous)}
               </button>
               <span className="rounded-xl bg-[#290c69] px-4 py-2 font-bold text-white">
                 {page}
@@ -200,7 +211,7 @@ const AvalibleUints = () => {
                 onClick={() => setPage(page + 1)}
                 className={pageButton}
               >
-                Next
+                {t(table.next)}
               </button>
             </div>
           </div>

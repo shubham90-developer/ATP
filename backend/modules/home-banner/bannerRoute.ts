@@ -1,16 +1,16 @@
 import { Router } from "express";
+import { requireAdmin } from "../../middlewares/auth";
+import { upload } from "../../middlewares/upload";
 import {
   createBanner,
   getAllBanners,
+  getBannerById,
   updateBanner,
   deleteBanner,
 } from "./bannerController";
 
-import { upload } from "../../middlewares/upload";
-
 const router = Router();
 
-// fields this module accepts (names must match the controller)
 const bannerFiles = upload.fields([
   { name: "bgImagesEn", maxCount: 10 },
   { name: "bgImagesAr", maxCount: 10 },
@@ -20,9 +20,11 @@ const bannerFiles = upload.fields([
   { name: "bgVideosAr", maxCount: 5 },
 ]);
 
-router.post("/", bannerFiles, createBanner);
 router.get("/", getAllBanners);
-router.patch("/:id", bannerFiles, updateBanner);
-router.delete("/:id", deleteBanner);
+router.get("/:id", getBannerById);
+router.post("/", requireAdmin, bannerFiles, createBanner);
+router.patch("/:id", requireAdmin, bannerFiles, updateBanner);
+router.delete("/:id", requireAdmin, deleteBanner);
 
+// Keep existing export name used by routes/index.ts.
 export const homeBnnerRouter = router;

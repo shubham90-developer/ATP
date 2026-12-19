@@ -5,6 +5,13 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fraunces } from "next/font/google";
+import { useGetServicesQuery } from "@/store/servicesApi";
+import {
+  serviceHref,
+  useServiceLanguage,
+} from "@/app/services/lib/useServicesContent";
+import { useGetProjectsQuery } from "@/store/projectsApi";
+import { projectHref } from "@/app/projects/lib/useProjectsContent";
 import Logo from "./Logo";
 import ThemeBtn from "./ThemeBtn";
 
@@ -34,83 +41,13 @@ type MegaMenu = {
 
 type NavItem = { label: string; href: string; menu?: MegaMenu };
 
-const projectLink = (name: string, id: number) =>
-  `/projects/${encodeURIComponent(name)}/${id}`;
-
-const serviceLink = (name: string) => `/services/${encodeURIComponent(name)}`;
-
-// Replace these IDs with your real project IDs
-const projects = [
-  { id: 1, name: "AL Shamkha", image: "/img/projects/AL Shamkha.avif" },
-  { id: 2, name: "Fujaira", image: "/img/projects/Fujaira.jpg" },
-  {
-    id: 3,
-    name: "Yas Golf Collection",
-    image: "/img/projects/Yas Golf Collection.webp",
-  },
-  {
-    id: 4,
-    name: "Fay Al Reeman 2",
-    image: "/img/projects/Fay Al Reeman 2.webp",
-  },
-  { id: 5, name: "Fay Al Reeman", image: "/img/projects/Fay Al Reeman.webp" },
-  { id: 6, name: "Reeman Living 2", image: "/img/projects/5.jpg" },
-  { id: 7, name: "Reeman Living", image: "/img/projects/5.jpg" },
-];
-
-const services = [
-  { name: "MEP", image: "/img/services/mep.jpg" },
-  { name: "HVAC", image: "/img/services/hvac.jpg" },
-  { name: "Real Estate", image: "/img/services/real-estate.jpg" },
-  {
-    name: "Property Management",
-    image: "/img/services/property management.jpg",
-  },
-  { name: "General Maintenance", image: "/img/services/general maintence.jpg" },
-];
-
-// Change image paths and links here
-const projectsMenu: MegaMenu = {
-  heading: "All Projects",
-  viewAll: "View all projects",
-  items: projects.map((project) => ({
-    ...project,
-    status: "",
-    href: projectLink(project.name, project.id),
-  })),
-  featured: {
-    label: "Abu Dhabi",
-    title: "ATP Properties",
-    cta: "Discover the project",
-    image: "/img/projects/1.jpg",
-    href: "/projects",
-  },
-};
-
-const servicesMenu: MegaMenu = {
-  heading: "All Services",
-  viewAll: "View all services",
-  items: services.map((service) => ({
-    ...service,
-    status: "",
-    href: serviceLink(service.name),
-  })),
-  featured: {
-    label: "Our services",
-    title: "ATP Services",
-    cta: "Discover our services",
-    image: "/img/services/banner.jpg",
-    href: "/services",
-  },
-};
-
 const navItems: NavItem[] = [
   { label: "Home", href: "/" },
   { label: "About Us", href: "/about" },
   { label: "Location", href: "/location" },
-  { label: "Projects", href: "/projects", menu: projectsMenu },
+  { label: "Projects", href: "/projects" },
   { label: "Developers", href: "/developers" },
-  { label: "Services", href: "/services", menu: servicesMenu },
+  { label: "Services", href: "/services" },
   { label: "Why ATP", href: "/why-atp" },
   { label: "FAQ's", href: "/faq" },
 ];
@@ -141,7 +78,7 @@ const Featured = ({
     className="group relative block h-98 overflow-hidden rounded-4xl bg-[#34495f]"
   >
     <img
-      src={data.image}
+      src={data.image || undefined}
       alt={data.title}
       className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"
     />
@@ -167,6 +104,68 @@ const activeClass = "font-bold text-[#290c69]";
 const inactiveClass = "font-medium text-[#1f2937]";
 
 const Navbar = () => {
+  const { data } = useGetServicesQuery(undefined, {
+    refetchOnMountOrArgChange: 30,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  });
+  const { t, img, ui } = useServiceLanguage();
+  const menuContent = data?.section.menu;
+  const servicesMenu: MegaMenu | undefined =
+    data && menuContent
+      ? {
+          heading: t(menuContent.heading),
+          viewAll: t(menuContent.viewAll),
+          items: data.services.map((service) => ({
+            name: t(service.title),
+            status: "",
+            image: img(service.cardImage),
+            href: serviceHref(service.slug),
+          })),
+          featured: {
+            label: t(menuContent.label),
+            title: t(menuContent.title),
+            cta: t(menuContent.cta),
+            image: img(menuContent.image),
+            href: "/services",
+          },
+        }
+      : undefined;
+  const { data: projectsData } = useGetProjectsQuery(undefined, {
+    refetchOnMountOrArgChange: 30,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  });
+  const projectMenu = projectsData?.section.menu;
+  const projectsMenu: MegaMenu | undefined =
+    projectsData && projectMenu
+      ? {
+          heading: t(projectMenu.heading),
+          viewAll: t(projectMenu.viewAll),
+          items: projectsData.projects
+            .filter((p) => p.showInMenu)
+            .map((p) => ({
+              name: t(p.title),
+              status: "",
+              image: img(p.image),
+              href: projectHref(p),
+            })),
+          featured: {
+            label: t(projectMenu.label),
+            title: t(projectMenu.title),
+            cta: t(projectMenu.cta),
+            image: img(projectMenu.image),
+            href: "/projects",
+          },
+        }
+      : undefined;
+  const items = navItems.map((item) =>
+    item.href === "/services"
+      ? { ...item, label: ui("Services", "الخدمات"), menu: servicesMenu }
+      : item.href === "/projects"
+        ? { ...item, label: ui("Projects", "المشاريع"), menu: projectsMenu }
+        : item,
+  );
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const headerRef = useRef<HTMLElement>(null);
   const closeMenu = () => setActiveMenu(null);
@@ -206,11 +205,11 @@ const Navbar = () => {
 
           {/* Desktop menu */}
           <ul className="hidden h-full items-center xl:flex">
-            {navItems.map(({ label, href, menu }, index) => {
-              const open = activeMenu === label;
+            {items.map(({ label, href, menu }, index) => {
+              const open = activeMenu === href;
 
               return (
-                <li key={label} className="flex h-full items-center">
+                <li key={href} className="flex h-full items-center">
                   {index > 0 && <span className="h-6 w-px bg-[#e5e7eb]" />}
 
                   {menu ? (
@@ -220,7 +219,7 @@ const Navbar = () => {
                         open || isActive(href) ? activeClass : inactiveClass
                       }`}
                       aria-expanded={open}
-                      onClick={() => setActiveMenu(open ? null : label)}
+                      onClick={() => setActiveMenu(open ? null : href)}
                     >
                       {label}
                       <Chevron open={open} />
@@ -249,7 +248,7 @@ const Navbar = () => {
                           <ul className="mt-6 min-h-0 flex-1 overflow-y-auto">
                             {menu.items.map((entry) => (
                               <li
-                                key={entry.name}
+                                key={entry.href}
                                 className="border-b border-[#e9ebee]"
                               >
                                 <Link
@@ -261,7 +260,7 @@ const Navbar = () => {
                                   className="group flex min-h-15.75 items-center gap-3.5 py-2.5"
                                 >
                                   <img
-                                    src={entry.image}
+                                    src={entry.image || undefined}
                                     alt=""
                                     className="h-10.5 w-14 shrink-0 rounded-xl bg-gray-100 object-cover"
                                   />

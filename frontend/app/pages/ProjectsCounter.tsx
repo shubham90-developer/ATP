@@ -4,56 +4,32 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Fraunces } from "next/font/google";
 import { FiChevronLeft, FiChevronRight, FiX } from "react-icons/fi";
+import {
+  useProjectsContent,
+  withProjectsContent,
+} from "@/app/projects/lib/useProjectsContent";
 import ThemeBtn from "../components/ThemeBtn";
 
 const fraunces = Fraunces({ subsets: ["latin"] });
-
-// Project Gallery: add or remove paths here.
-// The thumbnails, "+N" count and slider update automatically.
-const galleryImages = [
-  "/img/projects/1.avif",
-  "/img/projects/2.avif",
-  "/img/projects/AL Shamkha.avif",
-  "/img/projects/Fay Al Reeman 2.webp",
-  "/img/projects/Fay Al Reeman.webp",
-  "/img/projects/Fujaira.jpg",
-  "/img/projects/Yas Golf Collection.webp",
-];
-
-const MAX_THUMBNAILS = 4;
-const thumbnails = galleryImages.slice(0, MAX_THUMBNAILS);
-const moreCount = galleryImages.length - thumbnails.length;
 
 const sideShape = "polygon(0 6.45%, 100% 0, 100% 93.55%, 0 100%)";
 const centerShape = "polygon(0 6.9%, 100% 0, 100% 93.1%, 0 100%)";
 
 // Slanted images. Order: left, center, right
-const showcase = [
+const geometry = [
   {
-    image: "/img/projects/1.avif",
     shape: sideShape,
     position: "left-0 top-[16.04%] h-[77.99%] w-[28.23%]",
   },
   {
-    image: "/img/projects/2.avif",
     shape: centerShape,
     position: "left-[30.1%] top-0 h-full w-[39.78%]",
   },
   {
-    image: "/img/projects/3.avif",
     shape: sideShape,
     position: "left-[71.77%] top-[16.04%] h-[77.99%] w-[28.23%]",
   },
 ];
-const showcaseImages = showcase.map((item) => item.image);
-
-const stats = [
-  { label: "Starting Price", value: "AED 5.1M" },
-  { label: "Residences", value: "3–5 Bed Villas" },
-  { label: "Handover", value: "Q2 2028" },
-  { label: "Status", value: "Off-Plan" },
-];
-
 const curvePositions = ["left-[13.97%]", "left-[57.99%]"];
 
 const sliderButton =
@@ -65,6 +41,16 @@ type SliderState = {
 };
 
 const ProjectsCounter = () => {
+  const { section, t, img } = useProjectsContent();
+  const home = section.home;
+  const galleryImages = home.gallery.map(img).filter(Boolean);
+  const thumbnails = galleryImages.slice(0, 4);
+  const moreCount = galleryImages.length - thumbnails.length;
+  const showcase = geometry
+    .map((item, index) => ({ ...item, image: img(home.showcase[index]) }))
+    .filter((item) => item.image);
+  const showcaseImages = showcase.map((item) => item.image);
+  const stats = home.showStats ? home.stats : [];
   const dialogRef = useRef<HTMLDialogElement>(null);
   const touchX = useRef<number | null>(null);
   const [slider, setSlider] = useState<SliderState | null>(null);
@@ -107,7 +93,7 @@ const ProjectsCounter = () => {
         <div className="relative isolate bg-[#f3f4f6] px-5 py-12 sm:px-10 lg:px-16 lg:pb-24 lg:pt-20">
           {/* Logo watermark */}
           <img
-            src="/img/logo.webp"
+            src={img(section.watermark) || undefined}
             alt=""
             className="pointer-events-none absolute -bottom-10 left-0 -z-10 h-30 w-43.5 object-contain sm:h-85 sm:w-57 lg:h-50 lg:w-40"
           />
@@ -117,25 +103,27 @@ const ProjectsCounter = () => {
             <div>
               <p className="flex items-center gap-1.75 text-[12px] font-bold uppercase tracking-[0.2em] text-[#290c69]">
                 <span className="h-1 w-1 rounded-full bg-[#290c69]" />
-                Our Signature Projects
+                {t(home.badge)}
               </p>
 
               <h2
                 className={`${fraunces.className} mt-5 text-[38px] font-light leading-[1.15] tracking-[-0.02em] text-[#3f4249] sm:text-[48px] xl:text-[64px]`}
               >
-                Delivering Excellence Through Our Projects in{" "}
-                <span className="font-semibold text-[#290c69]">Abu Dhabi</span>
+                {t(home.title)}{" "}
+                <span className="font-semibold text-[#290c69]">
+                  {t(home.highlightedTitle)}
+                </span>
               </h2>
 
               <ThemeBtn
-                text="Discover the Project"
+                text={t(home.cta)}
                 href="/projects"
                 className="mt-3 border border-white bg-[#290c69] text-white backdrop-blur-md"
               />
 
               {/* Project Gallery */}
               <p className="mt-10 text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#290c69]">
-                Project Gallery
+                {t(home.galleryTitle)}
               </p>
 
               <div className="mt-3 grid max-w-95 grid-cols-4 gap-3">
@@ -145,10 +133,10 @@ const ProjectsCounter = () => {
 
                   return (
                     <button
-                      key={src}
+                      key={src + index}
                       type="button"
                       onClick={() => openSlider(galleryImages, index)}
-                      aria-label={`Open photo ${index + 1}`}
+                      aria-label={`${t(section.controls.openPhoto)} ${index + 1}`}
                       className="relative aspect-square cursor-pointer overflow-hidden rounded-2xl bg-gray-200 shadow-sm transition hover:-translate-y-0.5"
                     >
                       <img
@@ -172,15 +160,15 @@ const ProjectsCounter = () => {
             {/* Slanted images */}
             <div className="relative mx-auto aspect-372/318 w-full max-w-155">
               <span className="absolute -top-4 left-1/2 z-10 flex h-7 -translate-x-1/2 items-center whitespace-nowrap rounded-lg bg-[#290c69] px-4 text-[9px] font-extrabold uppercase tracking-[0.08em] text-white sm:text-[10px]">
-                ATP Properties
+                {t(home.showcaseLabel)}
               </span>
 
               {showcase.map((item, index) => (
                 <button
-                  key={item.image}
+                  key={item.image + index}
                   type="button"
                   onClick={() => openSlider(showcaseImages, index)}
-                  aria-label={`View project image ${index + 1} in full screen`}
+                  aria-label={`${t(section.controls.openPhoto)} ${index + 1}`}
                   className={`group absolute cursor-pointer bg-[#fadf32] focus-visible:bg-[#4169e1] ${item.position}`}
                   style={{ clipPath: item.shape }}
                 >
@@ -200,23 +188,25 @@ const ProjectsCounter = () => {
           </div>
 
           {/* Info cards */}
-          <dl className="mt-12 grid grid-cols-2 gap-3 sm:gap-5 lg:mt-16 lg:grid-cols-4">
-            {stats.map(({ label, value }) => (
-              <div
-                key={label}
-                className="flex min-h-27.5 flex-col justify-center rounded-3xl border border-[#d9dde3] bg-white px-4 py-5 shadow-[0_6px_18px_rgba(15,23,42,0.04)] sm:min-h-32 sm:px-7"
-              >
-                <dt className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#290c69] sm:text-[11px]">
-                  {label}
-                </dt>
-                <dd
-                  className={`${fraunces.className} mt-2.5 text-xl text-[#1f2024] sm:text-[28px] lg:text-2xl xl:text-[30px]`}
+          {stats.length > 0 && (
+            <dl className="mt-12 grid grid-cols-2 gap-3 sm:gap-5 lg:mt-16 lg:grid-cols-4">
+              {stats.map(({ label, value }) => (
+                <div
+                  key={label.en}
+                  className="flex min-h-27.5 flex-col justify-center rounded-3xl border border-[#d9dde3] bg-white px-4 py-5 shadow-[0_6px_18px_rgba(15,23,42,0.04)] sm:min-h-32 sm:px-7"
                 >
-                  {value}
-                </dd>
-              </div>
-            ))}
-          </dl>
+                  <dt className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#290c69] sm:text-[11px]">
+                    {t(label)}
+                  </dt>
+                  <dd
+                    className={`${fraunces.className} mt-2.5 text-xl text-[#1f2024] sm:text-[28px] lg:text-2xl xl:text-[30px]`}
+                  >
+                    {t(value)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </div>
 
         {/* Curved white bottom */}
@@ -234,7 +224,7 @@ const ProjectsCounter = () => {
       {slider && (
         <dialog
           ref={dialogRef}
-          aria-label="Project gallery"
+          aria-label={t(section.controls.galleryLabel)}
           onClose={() => setSlider(null)}
           onKeyDown={(e) => {
             if (e.key === "ArrowLeft") move(-1);
@@ -248,14 +238,14 @@ const ProjectsCounter = () => {
         >
           <img
             src={slider.images[slider.index]}
-            alt={`Project photo ${slider.index + 1}`}
+            alt={`${t(section.controls.galleryLabel)} ${slider.index + 1}`}
             className="absolute inset-0 h-full w-full object-contain px-3 py-24 sm:px-20"
           />
 
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
-            aria-label="Close gallery"
+            aria-label={t(section.controls.closeGallery)}
             className={`${sliderButton} absolute right-4 top-4`}
           >
             <FiX />
@@ -266,7 +256,7 @@ const ProjectsCounter = () => {
               <button
                 type="button"
                 onClick={() => move(-1)}
-                aria-label="Previous photo"
+                aria-label={t(section.controls.previousPhoto)}
                 className={`${sliderButton} sm:absolute sm:left-4 sm:top-1/2 sm:-translate-y-1/2`}
               >
                 <FiChevronLeft />
@@ -279,7 +269,7 @@ const ProjectsCounter = () => {
               <button
                 type="button"
                 onClick={() => move(1)}
-                aria-label="Next photo"
+                aria-label={t(section.controls.nextPhoto)}
                 className={`${sliderButton} sm:absolute sm:right-4 sm:top-1/2 sm:-translate-y-1/2`}
               >
                 <FiChevronRight />
@@ -292,4 +282,4 @@ const ProjectsCounter = () => {
   );
 };
 
-export default ProjectsCounter;
+export default withProjectsContent(ProjectsCounter);

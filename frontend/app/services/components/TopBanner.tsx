@@ -1,4 +1,7 @@
+"use client";
+
 /* eslint-disable @next/next/no-img-element */
+import { useServicesContent } from "../lib/useServicesContent";
 import React from "react";
 import { Fraunces, Manrope } from "next/font/google";
 
@@ -8,6 +11,8 @@ const manrope = Manrope({ subsets: ["latin"] });
 const curvePositions = ["left-[14%]", "left-[58%]"];
 
 const TopBanner = () => {
+  const { section, t, img } = useServicesContent();
+  const content = section.banner;
   return (
     <section
       className={`${manrope.className} mx-auto w-full max-w-screen-2xl px-4 pt-5 sm:px-6 lg:px-10`}
@@ -16,7 +21,7 @@ const TopBanner = () => {
       <div className="relative isolate overflow-hidden rounded-t-[40px] bg-[#f2f3f5] px-6 pb-28 pt-16 sm:px-10 lg:px-16 lg:pb-45 lg:pt-27.5">
         {/* Logo watermark */}
         <img
-          src="/img/logo.webp"
+          src={img(section.watermark) || undefined}
           alt=""
           className="pointer-events-none absolute -bottom-10 left-7 -z-10 hidden h-60 w-50 object-contain opacity-60 md:block"
         />
@@ -32,19 +37,20 @@ const TopBanner = () => {
 
         <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#290c69]">
           <span className="h-1.5 w-1.5 rounded-full bg-[#290c69]" />
-          Our Services
+          {t(content.badge)}
         </p>
 
         <h2
           className={`${fraunces.className} mt-4 text-3xl font-semibold text-[#3f4249] sm:text-[40px] max-w-170`}
         >
-          Building systems, properties and upkeep in {""}
-          <span className="font-semibold text-[#290c69]"> one place </span>
+          {t(content.title)}{" "}
+          <span className="font-semibold text-[#290c69]">
+            {t(content.highlightedTitle)}
+          </span>
         </h2>
 
         <p className="mt-4 max-w-165 text-[16px] leading-[1.6] text-[#3f4249] lg:text-[17px]">
-          Choose a service to see everything it covers and send an inquiry
-          written for that service.
+          {t(content.description)}
         </p>
       </div>
     </section>

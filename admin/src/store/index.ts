@@ -10,6 +10,13 @@ import ProductEnquiryApi from './productEnquiriesApi'
 import { partnerApi } from './partnerApi'
 import { faqSectionApi } from './faqSectionApi'
 import { siteSettingsApi } from './siteSettingsApi'
+import { servicesApi } from './servicesApi'
+import { developersApi } from './developerApi'
+import { projectsApi } from './projectsApi'
+import { locationApi } from './locationApi'
+import { whyAtpApi } from './why-atpApi'
+import { blogApi } from './blogApi'
+import { legalPageApi } from './legalPageApi'
 
 export const store = configureStore({
   reducer: {
@@ -23,6 +30,13 @@ export const store = configureStore({
     [partnerApi.reducerPath]: partnerApi.reducer,
     [faqSectionApi.reducerPath]: faqSectionApi.reducer,
     [siteSettingsApi.reducerPath]: siteSettingsApi.reducer,
+    [servicesApi.reducerPath]: servicesApi.reducer,
+    [developersApi.reducerPath]: developersApi.reducer,
+    [projectsApi.reducerPath]: projectsApi.reducer,
+    [locationApi.reducerPath]: locationApi.reducer,
+    [whyAtpApi.reducerPath]: whyAtpApi.reducer,
+    [blogApi.reducerPath]: blogApi.reducer,
+    [legalPageApi.reducerPath]: legalPageApi.reducer,
   },
 
   middleware: (getDefaultMiddleware) =>
@@ -38,6 +52,13 @@ export const store = configureStore({
       partnerApi.middleware,
       faqSectionApi.middleware,
       siteSettingsApi.middleware,
+      servicesApi.middleware,
+      developersApi.middleware,
+      projectsApi.middleware,
+      locationApi.middleware,
+      whyAtpApi.middleware,
+      blogApi.middleware,
+      legalPageApi.middleware,
     ),
 })
 

@@ -1,4 +1,7 @@
+"use client";
+
 /* eslint-disable @next/next/no-img-element */
+import { useServicesContent } from "../lib/useServicesContent";
 import React from "react";
 import { Fraunces, Manrope } from "next/font/google";
 const fraunces = Fraunces({ subsets: ["latin"], style: ["normal", "italic"] });
@@ -6,22 +9,11 @@ const manrope = Manrope({ subsets: ["latin"] });
 
 const curvePositions = ["left-[14%]", "left-[58%]"];
 
-const steps = [
-  {
-    title: "Send an inquiry",
-    text: "Fill in the form for your service. Our sales team calls or emails you.",
-  },
-  {
-    title: "Receive a quote",
-    text: "We send a quotation based on your details.",
-  },
-  {
-    title: "Site visit",
-    text: "We book a visit to the property to confirm the scope and start.",
-  },
-];
-
 const HowWeWork = () => {
+  const { section, t, img } = useServicesContent();
+  const content = section.howWeWork;
+  const steps = content.steps;
+  if (!steps.length) return null;
   return (
     <section
       className={`${manrope.className} mx-auto w-full max-w-screen-2xl px-4 sm:px-6 lg:px-10`}
@@ -49,28 +41,30 @@ const HowWeWork = () => {
 
           {/* Logo watermark */}
           <img
-            src="/img/logo.webp"
+            src={img(section.watermark) || undefined}
             alt=""
             className="pointer-events-none absolute bottom-3.5 left-5 -z-10 hidden h-47.5 w-40 object-contain opacity-60 lg:block"
           />
 
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#290c69]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#290c69]" />
-            AL THARWANEYA
+            {t(content.badge)}
           </p>
 
           <h2
             className={`${fraunces.className} mt-4 text-3xl font-semibold text-[#3f4249] sm:text-[40px] max-w-170`}
           >
-            How we work {""}
-            <span className="font-semibold text-[#290c69]">with you</span>
+            {t(content.title)}{" "}
+            <span className="font-semibold text-[#290c69]">
+              {t(content.highlightedTitle)}
+            </span>
           </h2>
 
           {/* Cards */}
           <ol className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {steps.map((step, index) => (
               <li
-                key={step.title}
+                key={index}
                 className="group relative overflow-hidden rounded-3xl bg-white p-7 shadow-[0_22px_44px_rgba(40,44,52,0.1)] transition duration-300 hover:-translate-y-1.5 motion-reduce:transform-none"
               >
                 {/* Top accent line on hover */}
@@ -88,10 +82,10 @@ const HowWeWork = () => {
                 </span>
 
                 <h3 className="mt-6 text-xl font-bold text-[#290c69]">
-                  {step.title}
+                  {t(step.title)}
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-[#555]">
-                  {step.text}
+                  {t(step.text)}
                 </p>
               </li>
             ))}

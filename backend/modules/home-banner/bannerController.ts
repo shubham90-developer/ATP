@@ -1,285 +1,266 @@
-import { Request, Response } from "express";
+import type { Request, Response } from "express";
 import mongoose from "mongoose";
-import { Banner } from "./banner.mode";
+import { Banner, DEFAULT_BANNER, DEFAULT_BANNER_MEDIA } from "./banner.mode";
 import { createBannerSchema, updateBannerSchema } from "./banner.validation";
-import { IMedia, BannerTextData } from "./banner.interface";
-import { uploadMany, deleteFromCloudinary } from "../../middlewares/upload";
+import type { IBanner, IMedia } from "./banner.interface";
+import { uploadBuffer, deleteFromCloudinary } from "../../middlewares/upload";
 
 const LANGS = ["en", "ar"] as const;
 
-// which multer field / Cloudinary folder / resource type belongs to each media key
 const MEDIA = [
   {
     key: "bgImages",
     type: "image",
-    folder: "audit-website/banner/images",
     fields: { en: "bgImagesEn", ar: "bgImagesAr" },
-  },
-  {
-    key: "posterImage",
-    type: "image",
-    folder: "audit-website/banner/images",
-    fields: { en: "posterImageEn", ar: "posterImageAr" },
   },
   {
     key: "bgVideos",
     type: "video",
-    folder: "audit-website/banner/videos",
     fields: { en: "bgVideosEn", ar: "bgVideosAr" },
+  },
+  {
+    key: "posterImage",
+    type: "image",
+    fields: { en: "posterImageEn", ar: "posterImageAr" },
   },
 ] as const;
 
-// Default content used when the collection is empty.
-// Values come from the original hardcoded component. Media starts empty,
-// so upload real images and videos through PATCH.
-const DEFAULT_BANNER: BannerTextData = {
-  establishmentYear: { en: "Established 1999", ar: "تأسست عام 1999" },
+const ATP = { site: "atp" } as const;
+const DEFAULT_ID = new mongoose.Types.ObjectId("6174702d62616e6e65722d31");
+type Files = Record<string, Express.Multer.File[]>;
+type Uploaded = IMedia & { type: "image" | "video" };
 
-  titleHighlight: { en: "Expert Advice", ar: "نصائح الخبراء" },
-  titleRest: { en: "to Help You Grow", ar: "لمساعدتك على النمو" },
-  intro: {
-    en: "Independent audit, accounting and tax services for businesses across the UAE, from an Emirati firm with more than 25 years of experience.",
-    ar: "خدمات تدقيق ومحاسبة وضرائب مستقلة للشركات في جميع أنحاء الإمارات، من شركة إماراتية تتمتع بخبرة تزيد عن 25 عامًا.",
-  },
-  speakLabel: {
-    en: "— Speak Directly with an Expert —",
-    ar: "— تحدّث مباشرة مع خبير —",
-  },
+class InputError extends Error {}
 
-  primaryCta: {
-    label: {
-      en: "Book Free 20-Min Call",
-      ar: "احجز مكالمة مجانية لمدة 20 دقيقة",
-    },
-    href: { en: "/contact", ar: "/ar/contact" },
-    variant: "primary",
-  },
-  secondaryCta: {
-    label: { en: "Explore Tax Services", ar: "استكشف الخدمات الضريبية" },
-    href: { en: "/tax-services", ar: "/ar/tax-services" },
-    variant: "secondary",
-  },
+const normalizeBody = (body: unknown): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(body ?? {}).map(([key, value]) => {
+      if (typeof value === "string" && /^[\[{]/.test(value.trim())) {
+        try {
+          return [key, JSON.parse(value)];
+        } catch {
+          // Zod will reject invalid JSON values.
+        }
+      }
+      return [key, value];
+    }),
+  );
 
-  ftaCard: {
-    line1: { en: "FTA Approved", ar: "وكالة ضريبية" },
-    line2: { en: "Tax Agency", ar: "معتمدة من الهيئة الاتحادية للضرائب" },
-    licenseNumber: { en: "No. 30008692", ar: "رقم 30008692" },
-  },
-  partnerCard: {
-    title: { en: "Business Setup Partner", ar: "شريك تأسيس الأعمال" },
-    subtitle: { en: "for Dubai Free Zones", ar: "للمناطق الحرة في دبي" },
-  },
-  experienceCard: {
-    value: { en: "25+ YEARS", ar: "+25 عامًا" },
-    label: { en: "of Experience", ar: "من الخبرة" },
-    tagline: { en: "You Can Count On", ar: "يمكنك الاعتماد عليها" },
-  },
-  reviewRatings: [
-    {
-      platform: "google",
-      score: 4.8,
-      label: {
-        en: "from 200+ Google Reviews",
-        ar: "من أكثر من 200 تقييم على Google",
-      },
-    },
-    {
-      platform: "trustpilot",
-      score: 4.8,
-      label: {
-        en: "from 75+ Trustpilot Reviews",
-        ar: "من أكثر من 75 تقييمًا على Trustpilot",
-      },
-    },
-  ],
+const fail = (res: Response, code: number, message: string) =>
+  res.status(code).json({ status: "error", success: false, message });
 
-  trustedNote: {
-    en: "Trusted by 1,000+ Businesses in the UAE and worldwide to stay compliant and find the best opportunities.",
-    ar: "يثق بنا أكثر من 1,000 شركة في الإمارات وحول العالم للحفاظ على الامتثال واغتنام أفضل الفرص.",
-  },
+const errorMessage = (error: unknown) => {
+  if (error && typeof error === "object" && "message" in error)
+    return String(error.message);
+  return "Unable to process banner";
 };
 
-const emptyMedia = (): { en: IMedia[]; ar: IMedia[] } => ({ en: [], ar: [] });
+const handleError = (res: Response, error: unknown) => {
+  const code =
+    error instanceof InputError ||
+    error instanceof mongoose.Error.ValidationError
+      ? 400
+      : error instanceof mongoose.Error.VersionError
+        ? 409
+        : 500;
+  if (code === 500) console.error("Banner operation failed", error);
+  return fail(
+    res,
+    code,
+    code === 500 ? "Unable to process banner" : errorMessage(error),
+  );
+};
 
-// Inserts the default banner only when the collection is empty
+// Seed only when ATP has no records. The fixed ID prevents duplicate defaults
+// from simultaneous requests. Existing audit records are never overwritten.
 const ensureDefaultBanner = async () => {
-  const exists = await Banner.exists({});
-  if (exists) return;
-
-  await Banner.create({
-    ...DEFAULT_BANNER,
-    bgImages: emptyMedia(),
-    bgVideos: emptyMedia(),
-    posterImage: emptyMedia(),
-  });
-};
-
-const zodMessage = (error: any) =>
-  error.issues.map((i: any) => `${i.path.join(".")}: ${i.message}`).join(", ");
-
-// Multipart bodies send nested objects as JSON strings. Parse them back
-// so the Zod schemas receive the structure they expect.
-const normalizeBody = (body: Record<string, any>) => {
-  const out: Record<string, any> = {};
-  for (const [key, value] of Object.entries(body)) {
-    if (typeof value === "string" && /^[\[{]/.test(value.trim())) {
-      try {
-        out[key] = JSON.parse(value);
-        continue;
-      } catch {
-        // not valid JSON, keep the raw string and let validation report it
-      }
-    }
-    out[key] = value;
-  }
-  return out;
-};
-
-// POST /api/banners  (multipart/form-data)
-export const createBanner = async (req: Request, res: Response) => {
+  if (await Banner.exists(ATP)) return;
   try {
-    const parsed = createBannerSchema.safeParse(normalizeBody(req.body));
-    if (!parsed.success) {
-      res
-        .status(400)
-        .json({ status: "error", message: zodMessage(parsed.error) });
-      return;
-    }
-
-    const files = req.files as Record<string, any[]> | undefined;
-    const media: any = {};
-
-    for (const m of MEDIA) {
-      media[m.key] = { en: [], ar: [] };
-      for (const lang of LANGS) {
-        media[m.key][lang] = await uploadMany(
-          files?.[m.fields[lang]],
-          m.folder,
-          m.type,
-        );
-      }
-    }
-
-    const banner = await Banner.create({ ...parsed.data, ...media });
-    res.status(201).json({ status: "success", data: banner });
-  } catch (error: any) {
-    res.status(500).json({ status: "error", message: error.message });
+    await Banner.findOneAndUpdate(
+      { _id: DEFAULT_ID, ...ATP },
+      { $setOnInsert: { ...ATP, ...DEFAULT_BANNER, ...DEFAULT_BANNER_MEDIA } },
+      {
+        upsert: true,
+        returnDocument: "after",
+        runValidators: true,
+        setDefaultsOnInsert: true,
+      },
+    );
+  } catch (error) {
+    if (!(await Banner.exists(ATP))) throw error;
   }
 };
 
-// GET /api/banners
-// Creates the default banner first if none exists yet
+const validateFiles = (files: Files) => {
+  for (const m of MEDIA) {
+    for (const lang of LANGS) {
+      for (const file of files[m.fields[lang]] ?? []) {
+        if (!file.mimetype.startsWith(m.type + "/")) {
+          throw new InputError(
+            m.fields[lang] + " must contain " + m.type + " files",
+          );
+        }
+        const limit = (m.type === "image" ? 10 : 100) * 1024 * 1024;
+        if (file.size > limit)
+          throw new InputError(
+            file.originalname +
+              " exceeds the " +
+              (m.type === "image" ? 10 : 100) +
+              " MB limit",
+          );
+      }
+    }
+  }
+};
+
+// New uploads replace only their own media field/language.
+// Other languages and fields remain unchanged.
+const applyMedia = async (
+  banner: mongoose.HydratedDocument<IBanner>,
+  files: Files,
+  removePublicIds: string[],
+  uploaded: Uploaded[],
+) => {
+  for (const m of MEDIA) {
+    for (const lang of LANGS) {
+      const current = banner[m.key][lang] ?? [];
+      const selected = files[m.fields[lang]] ?? [];
+      const next: IMedia[] = [];
+      if (selected.length) {
+        for (const file of selected) {
+          const media = await uploadBuffer(
+            file.buffer,
+            "atp/home-banner/" + m.key,
+            m.type,
+          );
+          uploaded.push({ ...media, type: m.type });
+          next.push(media);
+        }
+      } else {
+        for (const media of current) {
+          if (!media.publicId || !removePublicIds.includes(media.publicId)) {
+            next.push({ url: media.url, publicId: media.publicId });
+          }
+        }
+      }
+      banner.set(m.key + "." + lang, next);
+    }
+  }
+};
+
+// Clean up newly uploaded files if another upload fails before saving.
+// Existing Cloudinary assets may be shared, so do not destroy them.
+const cleanup = async (uploaded: Uploaded[]) => {
+  await Promise.allSettled(
+    uploaded.map((media) => deleteFromCloudinary(media.publicId, media.type)),
+  );
+};
+
 export const getAllBanners = async (_req: Request, res: Response) => {
   try {
     await ensureDefaultBanner();
-
-    const banners = await Banner.find().sort({ createdAt: 1 });
-    res
-      .status(200)
-      .json({ status: "success", results: banners.length, data: banners });
-  } catch (error: any) {
-    res.status(500).json({ status: "error", message: error.message });
+    const banners = await Banner.find(ATP).sort({ createdAt: 1 });
+    return res.json({
+      status: "success",
+      success: true,
+      results: banners.length,
+      data: banners,
+    });
+  } catch (error) {
+    return handleError(res, error);
   }
 };
 
-// PATCH /api/banners/:id  (multipart/form-data)
-// new files are added to existing media, removePublicIds deletes old ones
-export const updateBanner = async (req: Request, res: Response) => {
+export const getBannerById = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
-    if (!mongoose.isValidObjectId(id)) {
-      res.status(400).json({ status: "error", message: "Invalid banner id" });
-      return;
-    }
+    if (!mongoose.isValidObjectId(req.params.id))
+      return fail(res, 400, "Invalid banner id");
+    const banner = await Banner.findOne({ _id: req.params.id, ...ATP });
+    if (!banner) return fail(res, 404, "Banner not found");
+    return res.json({ status: "success", success: true, data: banner });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
 
+export const createBanner = async (req: Request, res: Response) => {
+  const uploaded: Uploaded[] = [];
+  let saving = false;
+  try {
+    const parsed = createBannerSchema.safeParse(normalizeBody(req.body));
+    if (!parsed.success)
+      return fail(
+        res,
+        400,
+        parsed.error.issues
+          .map((x) => x.path.join(".") + ": " + x.message)
+          .join(", "),
+      );
+    const files = (req.files ?? {}) as Files;
+    validateFiles(files);
+    const banner = new Banner({ ...parsed.data, ...ATP });
+    await applyMedia(banner, files, [], uploaded);
+    await banner.validate();
+    saving = true;
+    await banner.save();
+    return res
+      .status(201)
+      .json({ status: "success", success: true, data: banner });
+  } catch (error) {
+    if (!saving) await cleanup(uploaded);
+    return handleError(res, error);
+  }
+};
+
+export const updateBanner = async (req: Request, res: Response) => {
+  const uploaded: Uploaded[] = [];
+  let saving = false;
+  try {
+    if (!mongoose.isValidObjectId(req.params.id))
+      return fail(res, 400, "Invalid banner id");
     const parsed = updateBannerSchema.safeParse(normalizeBody(req.body));
-    if (!parsed.success) {
-      res
-        .status(400)
-        .json({ status: "error", message: zodMessage(parsed.error) });
-      return;
-    }
-
-    const banner = await Banner.findById(id);
-    if (!banner) {
-      res.status(404).json({ status: "error", message: "Banner not found" });
-      return;
-    }
+    if (!parsed.success)
+      return fail(
+        res,
+        400,
+        parsed.error.issues
+          .map((x) => x.path.join(".") + ": " + x.message)
+          .join(", "),
+      );
+    const banner = await Banner.findOne({ _id: req.params.id, ...ATP });
+    if (!banner) return fail(res, 404, "Banner not found");
+    const files = (req.files ?? {}) as Files;
+    validateFiles(files);
 
     const { removePublicIds, ...textFields } = parsed.data;
-    const files = req.files as Record<string, any[]> | undefined;
-    const toDelete: { publicId: string; type: "image" | "video" }[] = [];
-
     banner.set(textFields);
-
-    for (const m of MEDIA) {
-      for (const lang of LANGS) {
-        const current: IMedia[] = banner.get(`${m.key}.${lang}`) ?? [];
-
-        const keep = current.filter(
-          (x) => !removePublicIds.includes(x.publicId),
-        );
-        current
-          .filter((x) => removePublicIds.includes(x.publicId))
-          .forEach((x) =>
-            toDelete.push({ publicId: x.publicId, type: m.type }),
-          );
-
-        const added = await uploadMany(
-          files?.[m.fields[lang]],
-          m.folder,
-          m.type,
-        );
-
-        banner.set(
-          `${m.key}.${lang}`,
-          [...keep, ...added].map((x) => ({
-            url: x.url,
-            publicId: x.publicId,
-          })),
-        );
-      }
-    }
-
+    await applyMedia(banner, files, removePublicIds, uploaded);
+    await banner.validate();
+    saving = true;
     await banner.save();
-    await Promise.allSettled(
-      toDelete.map((x) => deleteFromCloudinary(x.publicId, x.type)),
-    );
-
-    res.status(200).json({ status: "success", data: banner });
-  } catch (error: any) {
-    res.status(500).json({ status: "error", message: error.message });
+    return res.json({ status: "success", success: true, data: banner });
+  } catch (error) {
+    if (!saving || error instanceof mongoose.Error.VersionError)
+      await cleanup(uploaded);
+    return handleError(res, error);
   }
 };
 
-// DELETE /api/banners/:id  (also deletes its media from Cloudinary)
 export const deleteBanner = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
-    if (!mongoose.isValidObjectId(id)) {
-      res.status(400).json({ status: "error", message: "Invalid banner id" });
-      return;
-    }
-
-    const banner = await Banner.findByIdAndDelete(id);
-    if (!banner) {
-      res.status(404).json({ status: "error", message: "Banner not found" });
-      return;
-    }
-
-    const jobs: Promise<unknown>[] = [];
-    for (const m of MEDIA) {
-      for (const lang of LANGS) {
-        const items: IMedia[] = banner.get(`${m.key}.${lang}`) ?? [];
-        items.forEach((x) =>
-          jobs.push(deleteFromCloudinary(x.publicId, m.type)),
-        );
-      }
-    }
-    await Promise.allSettled(jobs);
-
-    res.status(200).json({ status: "success", message: "Banner deleted" });
-  } catch (error: any) {
-    res.status(500).json({ status: "error", message: error.message });
+    if (!mongoose.isValidObjectId(req.params.id))
+      return fail(res, 400, "Invalid banner id");
+    const banner = await Banner.findOneAndDelete({
+      _id: req.params.id,
+      ...ATP,
+    });
+    if (!banner) return fail(res, 404, "Banner not found");
+    return res.json({
+      status: "success",
+      success: true,
+      message: "Banner deleted",
+    });
+  } catch (error) {
+    return handleError(res, error);
   }
 };

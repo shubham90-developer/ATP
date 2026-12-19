@@ -45,7 +45,42 @@ export const MENU_ITEMS: MenuItemType[] = [
     icon: 'solar:info-circle-bold-duotone',
     url: '/about-us',
   },
-
+  {
+    key: 'services',
+    label: 'Services',
+    icon: 'solar:info-circle-bold-duotone',
+    url: '/services',
+  },
+  {
+    key: 'projects',
+    label: 'Projects',
+    icon: 'solar:info-circle-bold-duotone',
+    url: '/projects',
+  },
+  {
+    key: 'developers',
+    label: 'Developers',
+    icon: 'solar:info-circle-bold-duotone',
+    url: '/developers',
+  },
+  {
+    key: 'location',
+    label: 'Location',
+    icon: 'solar:info-circle-bold-duotone',
+    url: '/location',
+  },
+  {
+    key: 'why-atp',
+    label: 'Why Atp',
+    icon: 'solar:info-circle-bold-duotone',
+    url: '/why-atp',
+  },
+  {
+    key: 'blogs',
+    label: 'Blogs',
+    icon: 'solar:info-circle-bold-duotone',
+    url: '/blogs',
+  },
   // CONTENT
   {
     key: 'content-section',
