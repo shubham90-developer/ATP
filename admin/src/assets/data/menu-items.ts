@@ -26,12 +26,6 @@ export const MENU_ITEMS: MenuItemType[] = [
     icon: 'solar:gallery-wide-bold-duotone',
     url: '/home-banner',
   },
-  {
-    key: 'our-partners',
-    label: 'Our Partners',
-    icon: 'solar:hand-shake-bold-duotone',
-    url: '/our-partners',
-  },
 
   // ABOUT & COMPANY
   {
@@ -86,18 +80,6 @@ export const MENU_ITEMS: MenuItemType[] = [
     label: 'Careers',
     icon: 'solar:info-circle-bold-duotone',
     url: '/careers',
-  },
-  // CONTENT
-  {
-    key: 'content-section',
-    label: 'CONTENT',
-    isTitle: true,
-  },
-  {
-    key: 'faq',
-    label: 'FAQs',
-    icon: 'solar:question-circle-bold-duotone',
-    url: '/faq',
   },
 
   // LEGAL
