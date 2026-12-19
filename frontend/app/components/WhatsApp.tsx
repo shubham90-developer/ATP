@@ -4,14 +4,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import { FaWhatsapp } from "react-icons/fa";
 import { FiArrowUp, FiPhone } from "react-icons/fi";
 import ChatBot from "./ChatBot";
-
-/* ---------- Config (PLACEHOLDERS: replace with your real details) ---------- */
-
-const PHONE = "+91 85510 29898";
-const MESSAGE = "Hello, I would like to know more about your services.";
-
-// wa.me and tel: need digits only, so spaces and "+" are stripped
-const digits = PHONE.replace(/\D/g, "");
+import { useLanguage } from "./LanguageToggle";
+import {
+  contactQueryOptions,
+  phoneHref,
+  whatsappHref,
+  useGetContactContentQuery,
+} from "@/store/enquiriesApi";
 
 /* ---------- Single floating button ---------- */
 
@@ -52,7 +51,16 @@ const Fab = ({
 /* ---------- Floating stack ---------- */
 
 const WhatsApp = () => {
-  const [showTop, setShowTop] = useState(false); // scroll to top button
+  const [showTop, setShowTop] = useState(false);
+  const language = useLanguage();
+  const { data } = useGetContactContentQuery(undefined, contactQueryOptions);
+  const ui = (en: string, ar: string) => (language === "ar" ? ar : en);
+  const wa = whatsappHref(data?.directLines.whatsapp);
+  const tel = phoneHref(data?.directLines.phone);
+  const message = ui(
+    "Hello, I would like to know more about your services.",
+    "مرحباً، أود معرفة المزيد عن خدماتكم.",
+  );
 
   // Scroll to top button: visible after 300px of scrolling
   useEffect(() => {
@@ -68,7 +76,7 @@ const WhatsApp = () => {
       {/* Scroll to top (sits above the stack, so nothing shifts) */}
       <button
         type="button"
-        aria-label="Scroll to top"
+        aria-label={ui("Scroll to top", "العودة للأعلى")}
         onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
         tabIndex={showTop ? 0 : -1}
         className={`absolute bottom-full right-0 mb-5 grid h-12 w-12 cursor-pointer place-items-center rounded-full bg-white shadow-[0_8px_30px_rgba(0,0,0,0.18)] outline-none transition-all duration-300 hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-[#1a2d5e] focus-visible:ring-offset-2 sm:h-14 sm:w-14 ${
@@ -81,23 +89,27 @@ const WhatsApp = () => {
       </button>
 
       {/* WhatsApp */}
-      <Fab
-        href={`https://wa.me/${digits}?text=${encodeURIComponent(MESSAGE)}`}
-        label="Chat on WhatsApp"
-        external
-        className="h-14 w-14 bg-[#25D366] shadow-[0_8px_30px_rgba(37,211,102,0.4)] group-hover:bg-[#20bd5a] sm:h-16 sm:w-16"
-      >
-        <FaWhatsapp className="text-3xl sm:text-4xl" />
-      </Fab>
+      {wa && (
+        <Fab
+          href={`${wa}?text=${encodeURIComponent(message)}`}
+          label={ui("Chat on WhatsApp", "تواصل عبر واتساب")}
+          external
+          className="h-14 w-14 bg-[#25D366] shadow-[0_8px_30px_rgba(37,211,102,0.4)] group-hover:bg-[#20bd5a] sm:h-16 sm:w-16"
+        >
+          <FaWhatsapp className="text-3xl sm:text-4xl" />
+        </Fab>
+      )}
 
       {/* Call */}
-      <Fab
-        href={`tel:+${digits}`}
-        label="Call us"
-        className="h-14 w-14 bg-[#334a6b] shadow-[0_8px_30px_rgba(26,45,94,0.35)] group-hover:bg-[#1a2d5e] sm:h-16 sm:w-16"
-      >
-        <FiPhone className="text-2xl sm:text-3xl" />
-      </Fab>
+      {tel && (
+        <Fab
+          href={tel}
+          label={ui("Call us", "اتصل بنا")}
+          className="h-14 w-14 bg-[#334a6b] shadow-[0_8px_30px_rgba(26,45,94,0.35)] group-hover:bg-[#1a2d5e] sm:h-16 sm:w-16"
+        >
+          <FiPhone className="text-2xl sm:text-3xl" />
+        </Fab>
+      )}
 
       {/* Chatbot (radar image + chatbox) */}
       <ChatBot />

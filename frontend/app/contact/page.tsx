@@ -1,33 +1,34 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
+import { Suspense } from "react";
 import ContactUs from "./components/ContactUs";
 
 export const metadata: Metadata = {
-  title: "AL THARWANEYA | Interior Solutions & Operable Walls UAE",
-  description:
-    "AL THARWANEYA provides premium interior solutions, operable walls, movable partitions, and acoustic sliding folding wall systems across the UAE and GCC.",
-  keywords: [
-    "AL THARWANEYA",
-    "Interior Solutions UAE",
-    "Operable Walls UAE",
-    "Movable Partitions",
-    "Acoustic Sliding Folding Walls",
-    "Office Partitions",
-    "Space Management Solutions",
-    "Interior Fit Out UAE",
-  ],
-  openGraph: {
-    title: "AL THARWANEYA | Interior Solutions",
-    description:
-      "Discover innovative interior solutions, operable walls, and movable partition systems by AL THARWANEYA.",
-    type: "website",
-  },
-};
-const ContactUsPage = () => {
-  return (
-    <main>
-      <ContactUs />
-    </main>
-  );
+  title: "Contact Us | AL THARWANEYA",
+  description: "Contact ATP for property services and request a quote.",
 };
 
-export default ContactUsPage;
+type Props = {
+  searchParams: Promise<{ source?: string | string[] }>;
+};
+
+async function ContactContent({ searchParams }: Props) {
+  const params = await searchParams;
+  const source = params.source === "quote" ? "quote" : "contact";
+  return <ContactUs key={source} source={source} />;
+}
+
+export default function ContactUsPage({ searchParams }: Props) {
+  return (
+    <main>
+      <Suspense
+        fallback={
+          <div className="p-10 text-center" role="status">
+            Loading...
+          </div>
+        }
+      >
+        <ContactContent searchParams={searchParams} />
+      </Suspense>
+    </main>
+  );
+}

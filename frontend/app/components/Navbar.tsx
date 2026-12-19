@@ -41,15 +41,15 @@ type MegaMenu = {
 
 type NavItem = { label: string; href: string; menu?: MegaMenu };
 
-const navItems: NavItem[] = [
-  { label: "Home", href: "/" },
-  { label: "About Us", href: "/about" },
-  { label: "Location", href: "/location" },
-  { label: "Projects", href: "/projects" },
-  { label: "Developers", href: "/developers" },
-  { label: "Services", href: "/services" },
-  { label: "Why ATP", href: "/why-atp" },
-  { label: "FAQ's", href: "/faq" },
+const navItems = [
+  { label: { en: "Home", ar: "الرئيسية" }, href: "/" },
+  { label: { en: "About Us", ar: "من نحن" }, href: "/about" },
+  { label: { en: "Location", ar: "الموقع" }, href: "/location" },
+  { label: { en: "Projects", ar: "المشاريع" }, href: "/projects" },
+  { label: { en: "Developers", ar: "المطورون" }, href: "/developers" },
+  { label: { en: "Services", ar: "الخدمات" }, href: "/services" },
+  { label: { en: "Why ATP", ar: "لماذا ATP؟" }, href: "/why-atp" },
+  { label: { en: "FAQ's", ar: "الأسئلة الشائعة" }, href: "/faq" },
 ];
 
 const Chevron = ({ open }: { open: boolean }) => (
@@ -159,13 +159,18 @@ const Navbar = () => {
           },
         }
       : undefined;
-  const items = navItems.map((item) =>
-    item.href === "/services"
-      ? { ...item, label: ui("Services", "الخدمات"), menu: servicesMenu }
-      : item.href === "/projects"
-        ? { ...item, label: ui("Projects", "المشاريع"), menu: projectsMenu }
-        : item,
-  );
+  // Resolve every navigation label on each language change, not just
+  // Services and Projects. The mega menus still use their localized API data.
+  const items: NavItem[] = navItems.map(({ label, href }) => ({
+    label: ui(label.en, label.ar),
+    href,
+    menu:
+      href === "/services"
+        ? servicesMenu
+        : href === "/projects"
+          ? projectsMenu
+          : undefined,
+  }));
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const headerRef = useRef<HTMLElement>(null);
   const closeMenu = () => setActiveMenu(null);
@@ -200,7 +205,7 @@ const Navbar = () => {
             onClick={closeMenu}
             className="mx-auto flex h-full w-62.5 shrink-0 items-center justify-center bg-[#290c69] px-8 [clip-path:polygon(28px_0,100%_0,calc(100%-28px)_100%,0_100%)] xl:mx-0 xl:ml-10 xl:w-auto xl:px-10 [&_img]:h-13! [&_img]:w-auto! [&_img]:max-w-full! [&_img]:object-contain xl:[&_img]:h-17!"
           >
-            <Logo />
+            <Logo manageFavicon />
           </div>
 
           {/* Desktop menu */}
@@ -301,8 +306,8 @@ const Navbar = () => {
             })}
           </ul>
           <ThemeBtn
-            text="Get A Quote"
-            href="/contact"
+            text={ui("Get A Quote", "احصل على عرض سعر")}
+            href="/contact?source=quote"
             className="hidden! xl:inline-flex!"
           />
         </div>

@@ -1,4 +1,4 @@
-import logoDark from '@/assets/images/logo.png'
+import logoDark from '@/assets/images/logo.webp'
 import AppProvidersWrapper from '@/components/wrappers/AppProvidersWrapper'
 import type { Metadata } from 'next'
 import { Play } from 'next/font/google'

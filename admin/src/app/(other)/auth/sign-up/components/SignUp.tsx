@@ -1,5 +1,5 @@
 'use client'
-import logoDark from '@/assets/images/logo.png'
+import logoDark from '@/assets/images/logo.webp'
 import logoLight from '@/assets/images/logo.png'
 import smallImg from '@/assets/images/small/img-10.jpg'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'

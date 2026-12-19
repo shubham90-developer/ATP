@@ -1,124 +1,164 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.updateAboutUsSchema = exports.nextChapterSchema = exports.ourValuesSchema = exports.ourStorySchema = exports.whoWeAreSchema = exports.heroSchema = void 0;
+exports.imageUploadSchema = exports.updateAboutUsSchema = void 0;
 const zod_1 = require("zod");
 const aboutUs_interface_1 = require("./aboutUs.interface");
-/* ---------- Building blocks ---------- */
-// Both languages are required whenever a field is sent
-const shortText = zod_1.z.object({
-    en: zod_1.z.string().trim().min(1, "English value is required").max(300),
-    ar: zod_1.z.string().trim().min(1, "Arabic value is required").max(300),
-});
-const longText = zod_1.z.object({
-    en: zod_1.z.string().trim().min(1, "English value is required").max(3000),
-    ar: zod_1.z.string().trim().min(1, "Arabic value is required").max(3000),
-});
-// Only allow safe link targets: a path, an anchor, or an http(s) URL.
-// This blocks values like javascript:alert(1).
-const safeHref = zod_1.z
+const text = zod_1.z
+    .object({
+    en: zod_1.z.string().trim().min(1).max(10000),
+    ar: zod_1.z.string().trim().min(1).max(10000),
+})
+    .strict();
+const suffix = zod_1.z
+    .object({
+    en: zod_1.z.string().trim().max(300),
+    ar: zod_1.z.string().trim().max(300),
+})
+    .strict();
+const heading = {
+    badge: text,
+    title: text,
+    highlightedTitle: text,
+    titleSuffix: suffix,
+};
+const plain = zod_1.z.string().trim().min(1).max(200);
+const id = zod_1.z
     .string()
     .trim()
-    .min(1, "Link is required")
-    .max(300, "Link is too long")
-    .refine((v) => /^(\/|#|https?:\/\/)/i.test(v), {
-    message: "Link must start with /, # or http(s)://",
-});
-// Icon key the frontend maps to an icon
-const iconKey = zod_1.z
+    .regex(/^[a-zA-Z0-9_-]{1,80}$/);
+const icon = zod_1.z
     .string()
     .trim()
-    .min(1)
-    .max(30)
-    .regex(/^[a-z0-9-]+$/i, "Invalid icon key");
-const shortValue = zod_1.z.string().trim().min(1, "Value is required").max(20);
-// Existing list items send their _id back, so their images are kept.
-// Items without an _id are new.
-const itemId = zod_1.z
+    .regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,59}$/);
+const href = zod_1.z
     .string()
-    .regex(/^[a-f0-9]{24}$/i, "Invalid item id")
-    .optional();
-const list = (item) => zod_1.z.array(item).min(1).max(aboutUs_interface_1.MAX_ITEMS);
-/* ---------- Sections (every field optional, so partial updates are safe) ---------- */
-// Images are never part of these objects. They arrive as files.
-exports.heroSchema = zod_1.z
+    .trim()
+    .max(500)
+    .refine((v) => /^\/(?![\/\\])[^\\]*$/.test(v) ||
+    /^#[a-zA-Z0-9_-]+$/.test(v) ||
+    /^https?:\/\/[^\s]+$/i.test(v), "Use a safe relative path, anchor or HTTP(S) URL");
+const list = (item) => zod_1.z.array(item).max(aboutUs_interface_1.MAX_ITEMS);
+const imageList = (item, max = aboutUs_interface_1.MAX_ITEMS) => zod_1.z
+    .array(item)
+    .max(max)
+    .refine((items) => new Set(items.map((x) => x.id)).size === items.length, "Duplicate item ID");
+const card = zod_1.z
+    .object({ number: plain, title: text, text, icon: icon })
+    .strict();
+const stat = zod_1.z
+    .object({ value: text, label: text, icon: icon.optional() })
+    .strict();
+const member = zod_1.z.object({ id, name: text, role: text }).strict();
+const section = (shape) => zod_1.z.object(shape).strict().partial();
+const keywords = zod_1.z.object({ en: list(plain), ar: list(plain) }).strict();
+const seo = section({
+    title: text,
+    description: text,
+    keywords,
+    openGraph: section({
+        title: text,
+        description: text,
+        type: zod_1.z.literal("website"),
+    }),
+});
+// JSON updates are partial by section. Lists replace the entire list.
+// Images are changed only via /image; client-supplied Cloudinary IDs are never accepted.
+exports.updateAboutUsSchema = zod_1.z
     .object({
-    title: shortText,
-    subtitle: shortText,
-    intro1: longText,
-    intro2: longText,
-    cta1Label: shortText,
-    cta1Href: safeHref,
-    cta2Label: shortText,
-    cta2Href: safeHref,
-    speakLabel: shortText,
-    stats: list(zod_1.z.object({
-        value: shortValue,
-        label: shortText,
-        icon: iconKey,
-    })),
+    hero: section({ ...heading, subtitle: text, description: text }),
+    globalFootprint: section({
+        ...heading,
+        locations: list(zod_1.z.object({ city: text, country: text }).strict()),
+    }),
+    counter: section({ ...heading, counters: list(stat) }),
+    methodology: section({
+        ...heading,
+        steps: imageList(zod_1.z
+            .object({
+            id,
+            number: plain,
+            title: text,
+            text,
+            imageSide: zod_1.z.enum(["left", "right"]),
+        })
+            .strict()),
+    }),
+    market: section({
+        ...heading,
+        quote: text,
+        quoteAuthor: text,
+        description: text,
+    }),
+    whoWeServe: section({ ...heading, cards: list(card) }),
+    quote: section({ text, author: text }),
+    founder: section({
+        ...heading,
+        paragraphs: list(text),
+        name: text,
+        role: text,
+        imageAlt: text,
+    }),
+    leadershipManagement: section({ ...heading, cards: list(card) }),
+    awards: section({
+        ...heading,
+        totalLabel: text,
+        swipeLabel: text,
+        items: imageList(zod_1.z
+            .object({
+            id,
+            year: zod_1.z.number().int().min(1900).max(2100),
+            by: text,
+            title: text,
+        })
+            .strict()),
+    }),
+    leadership: section({ ...heading, members: imageList(member) }),
+    team: section({
+        ...heading,
+        buttonLabel: text,
+        buttonHref: href,
+        members: imageList(member.extend({
+            moveUp: zod_1.z.number().min(0).max(80),
+            zoom: zod_1.z.number().min(1).max(5),
+        })),
+    }),
+    successStory: section({ ...heading, cards: list(card) }),
+    faq: section({
+        ...heading,
+        items: list(zod_1.z.object({ question: text, answer: text }).strict()),
+    }),
+    homeAbout: section({
+        ...heading,
+        description: text,
+        images: imageList(zod_1.z.object({ id }).strict(), 3),
+        stats: list(stat),
+        buttonLabel: text,
+        buttonHref: href,
+    }),
+    seo,
 })
+    .strict()
     .partial();
-exports.whoWeAreSchema = zod_1.z
+exports.imageUploadSchema = zod_1.z
     .object({
-    badge: shortText,
-    title: shortText,
-    text: longText,
-    quote: longText,
-    buttonLabel: shortText,
-    buttonHref: safeHref,
-    scriptText: shortText,
-    snapshotItems: list(zod_1.z.object({
-        label: shortText,
-        value: shortText,
-        text: shortText,
-        icon: iconKey,
-    })),
+    target: zod_1.z.enum(aboutUs_interface_1.IMAGE_TARGETS),
+    language: zod_1.z.enum(["en", "ar"]),
+    itemId: id.optional(),
 })
-    .partial();
-exports.ourStorySchema = zod_1.z
-    .object({
-    badge: shortText,
-    narrative: longText,
-    quote: longText,
-    authorName: shortText,
-    authorRole: shortText,
-    steps: list(zod_1.z.object({
-        _id: itemId,
-        number: shortValue,
-        title: shortText,
-        text: longText,
-    })),
-})
-    .partial();
-exports.ourValuesSchema = zod_1.z
-    .object({
-    label: shortText,
-    title: shortText,
-    values: list(zod_1.z.object({
-        number: shortValue,
-        title: shortText,
-        text: longText,
-        icon: iconKey,
-    })),
-})
-    .partial();
-exports.nextChapterSchema = zod_1.z
-    .object({
-    badge: shortText,
-    title: shortText,
-    description: longText,
-    scriptTagline: shortText,
-    countries: list(zod_1.z.object({
-        _id: itemId,
-        name: shortText,
-    })),
-})
-    .partial();
-/* ---------- Whole update ---------- */
-exports.updateAboutUsSchema = zod_1.z.object({
-    hero: exports.heroSchema.optional(),
-    whoWeAre: exports.whoWeAreSchema.optional(),
-    ourStory: exports.ourStorySchema.optional(),
-    ourValues: exports.ourValuesSchema.optional(),
-    nextChapter: exports.nextChapterSchema.optional(),
+    .strict()
+    .superRefine((data, ctx) => {
+    const needsId = [
+        "methodology.steps",
+        "awards.items",
+        "leadership.members",
+        "team.members",
+        "homeAbout.images",
+    ].includes(data.target);
+    if (needsId !== Boolean(data.itemId)) {
+        ctx.addIssue({
+            code: "custom",
+            path: ["itemId"],
+            message: needsId ? "Item ID is required" : "Item ID is not applicable",
+        });
+    }
 });

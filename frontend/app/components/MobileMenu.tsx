@@ -19,19 +19,47 @@ import { HiOutlineBuildingOffice2 } from "react-icons/hi2";
 import { useLanguageSwitch } from "./LanguageToggle";
 
 const mainLinks = [
-  { label: "Home", href: "/", icon: FiHome },
-  { label: "Projects", href: "/projects", icon: HiOutlineBuildingOffice2 },
-  { label: "Services", href: "/services", icon: FiBriefcase },
+  { label: { en: "Home", ar: "الرئيسية" }, href: "/", icon: FiHome },
+  {
+    label: { en: "Projects", ar: "المشاريع" },
+    href: "/projects",
+    icon: HiOutlineBuildingOffice2,
+  },
+  {
+    label: { en: "Services", ar: "الخدمات" },
+    href: "/services",
+    icon: FiBriefcase,
+  },
 ];
 
 const allLinks = [
   ...mainLinks,
-  { label: "Location", href: "/location", icon: FiMapPin },
-  { label: "Developers", href: "/developers", icon: FiCode },
-  { label: "About Us", href: "/about", icon: FiInfo },
-  { label: "Why ATP", href: "/why-atp", icon: FiAward },
-  { label: "FAQ's", href: "/faq", icon: FiHelpCircle },
-  { label: "Contact Us", href: "/contact", icon: FiPhone },
+  {
+    label: { en: "Location", ar: "الموقع" },
+    href: "/location",
+    icon: FiMapPin,
+  },
+  {
+    label: { en: "Developers", ar: "المطورون" },
+    href: "/developers",
+    icon: FiCode,
+  },
+  { label: { en: "About Us", ar: "من نحن" }, href: "/about", icon: FiInfo },
+  {
+    label: { en: "Why ATP", ar: "لماذا ATP؟" },
+    href: "/why-atp",
+    icon: FiAward,
+  },
+  {
+    label: { en: "FAQ's", ar: "الأسئلة الشائعة" },
+    href: "/faq",
+    icon: FiHelpCircle,
+  },
+  {
+    label: { en: "Contact Us", ar: "اتصل بنا" },
+    href: "/contact",
+    icon: FiPhone,
+  },
 ];
 
 const itemClass =
@@ -100,7 +128,7 @@ const MobileMenu = () => {
                 }`}
               >
                 <Icon className="h-5 w-5" />
-                {label}
+                {label[selected]}
               </Link>
             </li>
           ))}
@@ -161,7 +189,7 @@ const MobileMenu = () => {
                 {...hoverProps(index)}
               >
                 <Icon className="h-5 w-5" />
-                {label}
+                {label[selected]}
               </Link>
             ))}
 
@@ -177,7 +205,7 @@ const MobileMenu = () => {
               ) : (
                 <FiMenu className="h-5 w-5" />
               )}
-              Menu
+              {selected === "ar" ? "القائمة" : "Menu"}
             </button>
           </div>
         </nav>

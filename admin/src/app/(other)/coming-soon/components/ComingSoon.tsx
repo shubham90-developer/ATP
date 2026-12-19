@@ -1,6 +1,6 @@
 'use client'
 import comingSoonImg from '@/assets/images/coming-soon.png'
-import logoDark from '@/assets/images/logo.png'
+import logoDark from '@/assets/images/logo.webp'
 import logoLight from '@/assets/images/logo.png'
 import smallImg from '@/assets/images/small/img-10.jpg'
 import useCountdown from '@/hooks/useCountdown'

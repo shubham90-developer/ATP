@@ -81,6 +81,12 @@ export const MENU_ITEMS: MenuItemType[] = [
     icon: 'solar:info-circle-bold-duotone',
     url: '/blogs',
   },
+  {
+    key: 'careers',
+    label: 'Careers',
+    icon: 'solar:info-circle-bold-duotone',
+    url: '/careers',
+  },
   // CONTENT
   {
     key: 'content-section',

@@ -1,12 +1,12 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Fraunces, Manrope } from "next/font/google";
 import { FiMessageSquare } from "react-icons/fi";
 import { LuShieldCheck } from "react-icons/lu";
 import { useServiceContent } from "../../lib/useServicesContent";
-import { useSubmitServiceEnquiryMutation } from "@/store/servicesApi";
+import { useSubmitEnquiryMutation } from "@/store/enquiriesApi";
 import ThemeBtn from "@/app/components/ThemeBtn";
 
 const fraunces = Fraunces({ subsets: ["latin"], style: ["normal", "italic"] });
@@ -77,11 +77,12 @@ const EnquiryForm = () => {
   );
   const [status, setStatus] = useState<Status>("idle");
   const [submitError, setSubmitError] = useState("");
-  const [submitEnquiry, { isLoading }] = useSubmitServiceEnquiryMutation();
+  const [submitEnquiry, { isLoading }] = useSubmitEnquiryMutation();
+  const submitting = useRef(false);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (isLoading) return;
+    if (submitting.current || isLoading) return;
     const form = e.currentTarget;
     const values = new FormData(form);
     const value = (key: string) => String(values.get(key) ?? "").trim();
@@ -132,8 +133,10 @@ const EnquiryForm = () => {
       return;
     }
     setStatus("sending");
+    submitting.current = true;
     try {
       await submitEnquiry({
+        source: "service",
         name: value("name"),
         companyName: value("company"),
         email: value("email"),
@@ -147,6 +150,8 @@ const EnquiryForm = () => {
       setStatus("success");
     } catch {
       setStatus("error");
+    } finally {
+      submitting.current = false;
     }
   };
 

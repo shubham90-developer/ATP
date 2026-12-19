@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import logo from '@/assets/images/logo.png'
+import logo from '@/assets/images/logo.webp'
 
 const LogoBox = () => {
   const renderLogo = () => (

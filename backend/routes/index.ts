@@ -4,7 +4,10 @@ import { homeBnnerRouter } from "../modules/home-banner/bannerRoute";
 import { partnershipRouter } from "../modules/partnership/partnershipRoute";
 import { aboutUsRouter } from "../modules/about-us/aboutUsRoute";
 import { faqSectionRouter } from "../modules/faq-section/route";
-import { enquiryRouter } from "../modules/enquiries/enquiry.routes";
+import {
+  contactContentRouter,
+  enquiryRouter,
+} from "../modules/enquiries/enquiry.routes";
 import { legalPageRouter } from "../modules/P&T/legal.routes";
 import { siteSettingsRouter } from "../modules/settings/route";
 import { adminAuthRouter } from "../modules/admin-auth/admin.routes";
@@ -38,6 +41,11 @@ const moduleRoutes = [
     route: blogRouter,
   },
   { path: "/careers", route: careersRouter },
+  { path: "/enquiries", route: enquiryRouter },
+  {
+    path: "/contact-content",
+    route: contactContentRouter,
+  },
 ];
 
 moduleRoutes.forEach((route) => router.use(route.path, route.route));

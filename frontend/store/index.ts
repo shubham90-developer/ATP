@@ -8,6 +8,9 @@ import { whyAtpApi } from "./why-atpApi";
 import { bannerApi } from "./bannerApi";
 import { blogApi } from "./blogApi";
 import { legalPageApi } from "./legalPageApi";
+import { careersApi } from "./careersApi";
+import { enquiriesApi } from "./enquiriesApi";
+import { siteSettingsApi } from "./siteSettingApi";
 
 export const makeStore = () =>
   configureStore({
@@ -21,6 +24,9 @@ export const makeStore = () =>
       [bannerApi.reducerPath]: bannerApi.reducer,
       [blogApi.reducerPath]: blogApi.reducer,
       [legalPageApi.reducerPath]: legalPageApi.reducer,
+      [careersApi.reducerPath]: careersApi.reducer,
+      [enquiriesApi.reducerPath]: enquiriesApi.reducer,
+      [siteSettingsApi.reducerPath]: siteSettingsApi.reducer,
     },
     middleware: (getDefaultMiddleware) =>
       getDefaultMiddleware().concat(
@@ -33,6 +39,9 @@ export const makeStore = () =>
         bannerApi.middleware,
         blogApi.middleware,
         legalPageApi.middleware,
+        careersApi.middleware,
+        enquiriesApi.middleware,
+        siteSettingsApi.middleware,
       ),
   });
 

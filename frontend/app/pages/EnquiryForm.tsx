@@ -1,7 +1,8 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Fraunces, Manrope } from "next/font/google";
 import { FiMail, FiMessageSquare, FiUser } from "react-icons/fi";
 import { LuBuilding2, LuShieldCheck } from "react-icons/lu";
@@ -9,7 +10,10 @@ import {
   useProjectsContent,
   withProjectsContent,
 } from "@/app/projects/lib/useProjectsContent";
-import { useSubmitProjectEnquiryMutation } from "@/store/projectsApi";
+import {
+  useSubmitEnquiryMutation,
+  type StandardEnquirySource,
+} from "@/store/enquiriesApi";
 import ThemeBtn from "../components/ThemeBtn";
 
 const fraunces = Fraunces({ subsets: ["latin"], style: ["normal", "italic"] });
@@ -28,18 +32,33 @@ const EnquiryForm = () => {
   const { section, project, t, img, language } = useProjectsContent();
   const content = section.enquiryForm;
   const label = (key: string) => t(content.labels[key]);
-  const [submit, { isLoading }] = useSubmitProjectEnquiryMutation();
+  const [submit, { isLoading }] = useSubmitEnquiryMutation();
+  const pathname = usePathname();
+  const submitting = useRef(false);
+  const source: StandardEnquirySource = project
+    ? "project"
+    : pathname === "/"
+      ? "home"
+      : pathname === "/location" || pathname?.startsWith("/location/")
+        ? "location"
+        : "general";
   const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting.current || isLoading) return;
     const form = e.currentTarget;
     const values = new FormData(form);
     const get = (key: string) => String(values.get(key) ?? "").trim();
     const service =
-      project?.title.en || get("interest") || content.interests[0]?.en || "";
+      project?.title.en ||
+      get("interest") ||
+      content.interests[0]?.en ||
+      "General enquiry";
     setStatus("idle");
+    submitting.current = true;
     try {
       await submit({
+        source,
         name: get("name"),
         email: get("email"),
         countryCode: content.countryCode,
@@ -54,6 +73,8 @@ const EnquiryForm = () => {
       setStatus("success");
     } catch {
       setStatus("error");
+    } finally {
+      submitting.current = false;
     }
   };
 

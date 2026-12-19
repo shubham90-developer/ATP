@@ -1,6 +1,6 @@
 'use client'
 import error404Img from '@/assets/images/404-error.png'
-import logoDark from '@/assets/images/logo.png'
+import logoDark from '@/assets/images/logo.webp'
 import logoLight from '@/assets/images/logo.png'
 import smallImg from '@/assets/images/small/img-10.jpg'
 import Image from 'next/image'

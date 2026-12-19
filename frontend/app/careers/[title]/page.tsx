@@ -1,33 +1,34 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
+import { Suspense } from "react";
 import CareerDetails from "./components/CareerDetails";
 
 export const metadata: Metadata = {
-  title: "AL THARWANEYA | Interior Solutions & Operable Walls UAE",
-  description:
-    "AL THARWANEYA provides premium interior solutions, operable walls, movable partitions, and acoustic sliding folding wall systems across the UAE and GCC.",
-  keywords: [
-    "AL THARWANEYA",
-    "Interior Solutions UAE",
-    "Operable Walls UAE",
-    "Movable Partitions",
-    "Acoustic Sliding Folding Walls",
-    "Office Partitions",
-    "Space Management Solutions",
-    "Interior Fit Out UAE",
-  ],
-  openGraph: {
-    title: "AL THARWANEYA | Interior Solutions",
-    description:
-      "Discover innovative interior solutions, operable walls, and movable partition systems by AL THARWANEYA.",
-    type: "website",
-  },
-};
-const CareerDetailsPage = () => {
-  return (
-    <main>
-      <CareerDetails />
-    </main>
-  );
+  title: "Careers | AL THARWANEYA",
+  description: "Explore career opportunities and apply to join AL THARWANEYA.",
 };
 
-export default CareerDetailsPage;
+type Props = {
+  params: Promise<{ title: string }>;
+};
+
+async function CareerContent({ params }: Props) {
+  // The existing [title] folder receives the backend job slug.
+  const { title: slug } = await params;
+  return <CareerDetails slug={slug} />;
+}
+
+export default function CareerDetailsPage({ params }: Props) {
+  return (
+    <main>
+      <Suspense
+        fallback={
+          <div className="p-10 text-center" role="status">
+            Loading...
+          </div>
+        }
+      >
+        <CareerContent params={params} />
+      </Suspense>
+    </main>
+  );
+}

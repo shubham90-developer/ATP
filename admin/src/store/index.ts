@@ -17,6 +17,8 @@ import { locationApi } from './locationApi'
 import { whyAtpApi } from './why-atpApi'
 import { blogApi } from './blogApi'
 import { legalPageApi } from './legalPageApi'
+import { careersApi } from './careersApi'
+import { enquiriesApi } from './enquiryApi'
 
 export const store = configureStore({
   reducer: {
@@ -37,6 +39,8 @@ export const store = configureStore({
     [whyAtpApi.reducerPath]: whyAtpApi.reducer,
     [blogApi.reducerPath]: blogApi.reducer,
     [legalPageApi.reducerPath]: legalPageApi.reducer,
+    [careersApi.reducerPath]: careersApi.reducer,
+    [enquiriesApi.reducerPath]: enquiriesApi.reducer,
   },
 
   middleware: (getDefaultMiddleware) =>
@@ -59,6 +63,8 @@ export const store = configureStore({
       whyAtpApi.middleware,
       blogApi.middleware,
       legalPageApi.middleware,
+      careersApi.middleware,
+      enquiriesApi.middleware,
     ),
 })
 
