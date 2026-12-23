@@ -16,7 +16,7 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "AL THARWANEYA | Interior Solutions & Operable Walls UAE",
+  title: "Al Tharwaneya Property and General Maintenance",
   description:
     "AL THARWANEYA provides premium interior solutions, operable walls, movable partitions, and acoustic sliding folding wall systems across the UAE and GCC.",
   keywords: [

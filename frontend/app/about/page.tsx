@@ -46,7 +46,6 @@ const AboutPage = () => {
       <MarketSection />
       <WhoServe />
       <QuoteSection />
-      <CEOIntro />
       <LeadershipManagement />
       <Awards />
       <Ourleadership />
